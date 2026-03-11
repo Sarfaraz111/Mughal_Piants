@@ -1,0 +1,643 @@
+{% extends "base.html" %}
+
+{% block title %}New Production - MUGHAL PAINTS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Page Heading -->
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Create New Production</h1>
+        <a href="{{ url_for('production.index') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to Production
+        </a>
+    </div>
+
+    <!-- Flash Messages -->
+    {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for category, message in messages %}
+                <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            {% endfor %}
+        {% endif %}
+    {% endwith %}
+
+    <div class="row">
+        <!-- Production Form -->
+        <div class="col-lg-8">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Production Details</h6>
+                </div>
+                <div class="card-body">
+                    <form method="POST" id="productionForm">
+                        {{ form.hidden_tag() }}
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    {{ form.product_id.label(class="form-label font-weight-bold") }}
+                                    {{ form.product_id(class="form-control", id="productSelect") }}
+                                    {% if form.product_id.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.product_id.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    {{ form.formula_id.label(class="form-label font-weight-bold") }}
+                                    {{ form.formula_id(class="form-control", id="formulaSelect") }}
+                                    {% if form.formula_id.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.formula_id.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    {{ form.batch_size.label(class="form-label font-weight-bold") }}
+                                    <div class="input-group">
+                                        {{ form.batch_size(class="form-control", id="batchSize", placeholder="0.000") }}
+                                        <div class="input-group-append">
+                                            <span class="input-group-text" id="batchUnit">units</span>
+                                        </div>
+                                    </div>
+                                    <small class="form-text text-muted">
+                                        Max available: <span id="maxBatchSize" class="font-weight-bold text-success">-</span>
+                                    </small>
+                                    {% if form.batch_size.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.batch_size.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    {{ form.unit.label(class="form-label font-weight-bold") }}
+                                    {{ form.unit(class="form-control", id="unitField", placeholder="Unit") }}
+                                    {% if form.unit.errors %}
+                                        <div class="invalid-feedback d-block">
+                                            {% for error in form.unit.errors %}{{ error }}{% endfor %}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold">Formula Cost</label>
+                                    <div class="input-group">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text">PKR</span>
+                                        </div>
+                                        <input type="text" class="form-control" id="formulaCost" readonly placeholder="0.00">
+                                    </div>
+                                    <small class="form-text text-muted">Cost per unit batch</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="form-label font-weight-bold">Total Production Price</label>
+                                    <div class="input-group">
+                                        <div class="input-group-prepend">
+                                            <span class="input-group-text">PKR</span>
+                                        </div>
+                                        <input type="text" class="form-control font-weight-bold text-primary" id="totalProductionPrice" readonly placeholder="0.00">
+                                    </div>
+                                    <small class="form-text text-muted">Total cost for this batch size</small>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            {{ form.notes.label(class="form-label font-weight-bold") }}
+                            {{ form.notes(class="form-control", placeholder="Optional production notes...") }}
+                            {% if form.notes.errors %}
+                                <div class="invalid-feedback d-block">
+                                    {% for error in form.notes.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+
+                        <div class="form-group text-right">
+                            <button type="button" class="btn btn-info mr-2" id="testAjaxBtn">
+                                <i class="fas fa-vial"></i> Test AJAX
+                            </button>
+                            <button type="button" class="btn btn-secondary mr-2" onclick="window.history.back()">
+                                <i class="fas fa-times"></i> Cancel
+                            </button>
+                            {{ form.submit(class="btn btn-primary", id="submitBtn", disabled=true) }}
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Formula Details & Raw Materials -->
+        <div class="col-lg-4">
+            <!-- Formula Information -->
+            <div class="card shadow mb-4" id="formulaInfoCard" style="display: none;">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">Formula Information</h6>
+                    <span class="badge badge-success" id="formulaStatus">Active</span>
+                </div>
+                <div class="card-body">
+                    <div id="formulaInfo">
+                        <div class="row">
+                            <div class="col-12">
+                                <h6 class="text-primary" id="formulaName">-</h6>
+                                <p class="text-muted small mb-2" id="formulaDescription">-</p>
+                            </div>
+                        </div>
+                        <hr class="my-2">
+                        <div class="row">
+                            <div class="col-6">
+                                <small class="text-muted">Version</small>
+                                <p class="mb-1 font-weight-bold" id="formulaVersion">-</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Created</small>
+                                <p class="mb-1 font-weight-bold" id="formulaCreated">-</p>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-6">
+                                <small class="text-muted">Base Cost (PKR)</small>
+                                <p class="mb-1 font-weight-bold text-success" id="formulaBaseCost">0.00</p>
+                            </div>
+                            <div class="col-6">
+                                <small class="text-muted">Materials</small>
+                                <p class="mb-1 font-weight-bold" id="formulaMaterialCount">0</p>
+                            </div>
+                        </div>
+                        <div class="row" id="lowStockWarning" style="display: none;">
+                            <div class="col-12">
+                                <div class="alert alert-warning alert-sm py-2 mt-2">
+                                    <i class="fas fa-exclamation-triangle"></i>
+                                    <span id="lowStockCount">0</span> material(s) have low stock
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Raw Materials Table -->
+            <div class="card shadow mb-4" id="rawMaterialsCard" style="display: none;">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                    <h6 class="m-0 font-weight-bold text-primary">Required Raw Materials</h6>
+                    <span class="badge badge-info" id="materialsCountBadge">0 items</span>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-sm table-hover mb-0" id="rawMaterialsTable">
+                            <thead class="thead-light">
+                                <tr>
+                                    <th class="border-0">Material</th>
+                                    <th class="border-0 text-center">Required</th>
+                                    <th class="border-0 text-center">Available</th>
+                                    <th class="border-0 text-center">Cost</th>
+                                    <th class="border-0 text-center">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="rawMaterialsTableBody">
+                                <!-- Dynamic content -->
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="card-footer bg-light">
+                        <div class="row">
+                            <div class="col-6">
+                                <small class="text-muted">Formula Base Cost</small>
+                                <p class="mb-0 font-weight-bold">PKR <span id="formulaBaseCostFooter">0.00</span></p>
+                            </div>
+                            <div class="col-6 text-right">
+                                <small class="text-muted">Calculated Cost</small>
+                                <p class="mb-0 font-weight-bold text-primary">PKR <span id="totalMaterialsCost">0.00</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Production Summary -->
+            <div class="card shadow mb-4" id="productionSummaryCard" style="display: none;">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Production Summary</h6>
+                </div>
+                <div class="card-body">
+                    <div class="small">
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Product:</span>
+                            <strong id="summaryProduct">-</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Formula:</span>
+                            <strong id="summaryFormula">-</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Batch Size:</span>
+                            <strong id="summaryBatchSize">-</strong>
+                        </div>
+                        <div class="d-flex justify-content-between mb-1">
+                            <span>Unit Cost:</span>
+                            <strong>PKR <span id="summaryUnitCost">0.00</span></strong>
+                        </div>
+                        <hr>
+                        <div class="d-flex justify-content-between">
+                            <span>Total Cost:</span>
+                            <strong class="text-primary">PKR <span id="summaryTotalCost">0.00</span></strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Ensure jQuery is loaded -->
+<script>
+if (typeof jQuery === 'undefined') {
+    document.write('<script src="{{ url_for('static', filename='lib/jquery-3.6.0.min.js') }}"><\/script>');
+}
+</script>
+
+<!-- Production New JavaScript - Inline for guaranteed loading -->
+<script>
+console.log('=== PRODUCTION NEW PAGE SCRIPT STARTING ===');
+
+// Test basic JavaScript
+alert('JavaScript is working! Page loaded successfully.');
+
+// Global variables
+let formulaData = null;
+let productData = null;
+
+// Wait for jQuery and DOM
+$(document).ready(function() {
+    console.log('=== jQuery Ready - Initializing Production Form ===');
+    alert('jQuery is ready! Initializing form...');
+    
+    initializeProductionForm();
+});
+
+function initializeProductionForm() {
+    console.log('Initializing production form...');
+    
+    // Test AJAX button
+    $('#testAjaxBtn').off('click').on('click', function() {
+        console.log('=== TEST AJAX BUTTON CLICKED ===');
+        alert('Test AJAX button clicked!');
+        testAjaxConnection();
+    });
+
+    // Product selection
+    $('#productSelect').off('change').on('change', function() {
+        const productId = $(this).val();
+        console.log('=== PRODUCT SELECTED ===', productId);
+        alert('Product selected: ' + productId);
+        
+        if (productId && productId != '0') {
+            loadProductDetails(productId);
+        } else {
+            resetProductData();
+        }
+        updateFormValidation();
+    });
+
+    // Formula selection
+    $('#formulaSelect').off('change').on('change', function() {
+        const formulaId = $(this).val();
+        console.log('=== FORMULA SELECTED ===', formulaId);
+        alert('Formula selected: ' + formulaId);
+        
+        if (formulaId && formulaId != '0') {
+            loadFormulaDetails(formulaId);
+        } else {
+            resetFormulaData();
+        }
+        updateFormValidation();
+    });
+
+    // Batch size change
+    $('#batchSize').off('input').on('input', function() {
+        const batchSize = $(this).val();
+        console.log('=== BATCH SIZE CHANGED ===', batchSize);
+        calculateTotalCost();
+        updateRawMaterialsTable();
+        updateFormValidation();
+    });
+
+    console.log('=== FORM INITIALIZATION COMPLETE ===');
+    updateFormValidation();
+}
+
+function testAjaxConnection() {
+    console.log('=== TESTING AJAX CONNECTION ===');
+    showAlert('Testing AJAX connection...', 'info');
+    
+    $.ajax({
+        url: '/production/test_ajax',
+        method: 'GET',
+        timeout: 10000,
+        success: function(response) {
+            console.log('=== AJAX TEST SUCCESS ===', response);
+            alert('AJAX SUCCESS: ' + JSON.stringify(response));
+            showAlert('✅ AJAX is working! Message: ' + response.message, 'success');
+        },
+        error: function(xhr, status, error) {
+            console.error('=== AJAX TEST FAILED ===', status, error, xhr.responseText);
+            alert('AJAX FAILED: ' + status + ' - ' + error);
+            showAlert('❌ AJAX test failed: ' + error, 'danger');
+        }
+    });
+}
+
+function loadProductDetails(productId) {
+    console.log('=== LOADING PRODUCT DETAILS ===', productId);
+    
+    $.ajax({
+        url: '/production/get_product_details/' + productId,
+        method: 'GET',
+        success: function(response) {
+            console.log('=== PRODUCT LOADED ===', response);
+            if (response.success) {
+                productData = response.product;
+                $('#unitField').val(productData.unit);
+                $('#batchUnit').text(productData.unit);
+                updateSummary();
+                showAlert('✅ Product loaded: ' + productData.name, 'success');
+            } else {
+                showAlert('❌ Error loading product: ' + response.error, 'danger');
+            }
+        },
+        error: function(xhr, status, error) {
+            console.error('=== PRODUCT LOAD FAILED ===', error);
+            showAlert('❌ Error loading product details', 'danger');
+        }
+    });
+}
+
+function loadFormulaDetails(formulaId) {
+    console.log('=== LOADING FORMULA DETAILS ===', formulaId);
+    showAlert('🔄 Loading formula details...', 'info');
+    
+    const url = '/production/get_formula_items/' + formulaId;
+    console.log('AJAX URL:', url);
+    
+    $.ajax({
+        url: url,
+        method: 'GET',
+        timeout: 15000,
+        success: function(response) {
+            console.log('=== FORMULA RESPONSE ===', response);
+            if (response.success) {
+                formulaData = response;
+                displayFormulaInfo();
+                displayRawMaterials();
+                calculateTotalCost();
+                updateSummary();
+                $('#maxBatchSize').text(response.max_batch_size + ' ' + (productData ? productData.unit : 'units'));
+                showAlert('✅ Formula loaded: ' + formulaData.formula.name, 'success');
+            } else {
+                console.error('=== FORMULA LOAD FAILED ===', response.error);
+                showAlert('❌ Error: ' + (response.error || 'Failed to load formula'), 'danger');
+            }
+        },
+        error: function(xhr, status, error) {
+            console.error('=== FORMULA AJAX FAILED ===', status, error, xhr.responseText);
+            let errorMsg = 'Error loading formula details';
+            if (xhr.status === 404) {
+                errorMsg = 'Formula not found (404)';
+            } else if (xhr.status === 403) {
+                errorMsg = 'Access denied (403) - please login';
+            } else if (xhr.status === 500) {
+                errorMsg = 'Server error (500)';
+            }
+            showAlert('❌ ' + errorMsg, 'danger');
+        }
+    });
+}
+
+function displayFormulaInfo() {
+    if (!formulaData) {
+        console.log('No formula data to display');
+        return;
+    }
+    
+    console.log('=== DISPLAYING FORMULA INFO ===', formulaData.formula);
+    
+    try {
+        $('#formulaName').text(formulaData.formula.name);
+        $('#formulaDescription').text(formulaData.formula.description || 'No description');
+        $('#formulaVersion').text('v' + formulaData.formula.version);
+        $('#formulaCreated').text(formulaData.formula.created_at || '-');
+        $('#formulaBaseCost').text(formulaData.formula_base_cost.toFixed(2));
+        $('#formulaBaseCostFooter').text(formulaData.formula_base_cost.toFixed(2));
+        $('#formulaMaterialCount').text(formulaData.materials_count);
+        $('#formulaCost').val(formulaData.formula.total_cost.toFixed(2));
+        
+        // Update status
+        $('#formulaStatus').removeClass('badge-success badge-warning')
+                          .addClass(formulaData.formula.is_active ? 'badge-success' : 'badge-warning')
+                          .text(formulaData.formula.is_active ? 'Active' : 'Inactive');
+        
+        // Low stock warning
+        if (formulaData.low_stock_materials && formulaData.low_stock_materials.length > 0) {
+            $('#lowStockCount').text(formulaData.low_stock_materials.length);
+            $('#lowStockWarning').show();
+        } else {
+            $('#lowStockWarning').hide();
+        }
+        
+        $('#formulaInfoCard').show();
+        console.log('Formula info displayed successfully');
+    } catch (error) {
+        console.error('Error displaying formula info:', error);
+    }
+}
+
+function displayRawMaterials() {
+    if (!formulaData) {
+        console.log('No formula data for materials');
+        return;
+    }
+    
+    console.log('=== DISPLAYING RAW MATERIALS ===', formulaData.items.length, 'items');
+    
+    try {
+        const tbody = $('#rawMaterialsTableBody');
+        tbody.empty();
+        
+        let totalCost = 0;
+        const batchSize = parseFloat($('#batchSize').val()) || 1;
+        
+        formulaData.items.forEach(function(item, index) {
+            const requiredQty = item.quantity * batchSize;
+            const itemCost = requiredQty * item.unit_cost;
+            totalCost += itemCost;
+            
+            const isAvailable = item.current_stock >= requiredQty;
+            const statusClass = isAvailable ? 'success' : 'danger';
+            const statusIcon = isAvailable ? 'fa-check-circle' : 'fa-exclamation-triangle';
+            const statusText = isAvailable ? 'Available' : 'Insufficient';
+            
+            const lowStockIcon = item.is_low_stock ? '<i class="fas fa-exclamation-triangle text-warning ml-1"></i>' : '';
+            
+            const row = `
+                <tr class="${!isAvailable ? 'table-danger' : (item.is_low_stock ? 'table-warning' : '')}">
+                    <td>
+                        <strong>${item.raw_material_name}</strong>${lowStockIcon}
+                        <br><small>PKR ${item.unit_cost.toFixed(2)}/${item.unit}</small>
+                    </td>
+                    <td class="text-center">
+                        <strong>${requiredQty.toFixed(3)}</strong><br><small>${item.unit}</small>
+                    </td>
+                    <td class="text-center">
+                        <strong>${item.current_stock.toFixed(3)}</strong><br><small>${item.unit}</small>
+                    </td>
+                    <td class="text-center">
+                        <strong class="text-primary">PKR ${itemCost.toFixed(2)}</strong>
+                    </td>
+                    <td class="text-center">
+                        <span class="badge badge-${statusClass}">
+                            <i class="fas ${statusIcon}"></i> ${statusText}
+                        </span>
+                    </td>
+                </tr>
+            `;
+            tbody.append(row);
+        });
+        
+        $('#totalMaterialsCost').text(totalCost.toFixed(2));
+        $('#materialsCountBadge').text(formulaData.items.length + ' items');
+        $('#rawMaterialsCard').show();
+        
+        console.log('Raw materials displayed successfully');
+    } catch (error) {
+        console.error('Error displaying raw materials:', error);
+    }
+}
+
+function calculateTotalCost() {
+    if (!formulaData) return;
+    
+    const batchSize = parseFloat($('#batchSize').val()) || 0;
+    const totalCost = formulaData.formula.total_cost * batchSize;
+    
+    console.log('=== CALCULATING COST ===', batchSize, 'x', formulaData.formula.total_cost, '=', totalCost);
+    
+    $('#totalProductionPrice').val(totalCost.toFixed(2));
+    updateSummary();
+}
+
+function updateRawMaterialsTable() {
+    if (formulaData) {
+        displayRawMaterials();
+    }
+}
+
+function updateSummary() {
+    if (!productData || !formulaData) return;
+    
+    try {
+        const batchSize = parseFloat($('#batchSize').val()) || 0;
+        const totalCost = formulaData.formula.total_cost * batchSize;
+        
+        $('#summaryProduct').text(productData.name);
+        $('#summaryFormula').text(formulaData.formula.name);
+        $('#summaryBatchSize').text(batchSize.toFixed(3) + ' ' + (productData.unit || 'units'));
+        $('#summaryUnitCost').text(formulaData.formula.total_cost.toFixed(2));
+        $('#summaryTotalCost').text(totalCost.toFixed(2));
+        
+        $('#productionSummaryCard').show();
+    } catch (error) {
+        console.error('Error updating summary:', error);
+    }
+}
+
+function updateFormValidation() {
+    const productSelected = $('#productSelect').val() && $('#productSelect').val() != '0';
+    const formulaSelected = $('#formulaSelect').val() && $('#formulaSelect').val() != '0';
+    const batchSizeValid = parseFloat($('#batchSize').val()) > 0;
+    
+    let canSubmit = productSelected && formulaSelected && batchSizeValid;
+    
+    if (formulaData && batchSizeValid) {
+        const batchSize = parseFloat($('#batchSize').val());
+        const maxBatch = formulaData.max_batch_size;
+        
+        if (batchSize > maxBatch) {
+            canSubmit = false;
+            $('#batchSize').addClass('is-invalid');
+        } else {
+            $('#batchSize').removeClass('is-invalid');
+        }
+    }
+    
+    $('#submitBtn').prop('disabled', !canSubmit);
+    console.log('Form validation:', {productSelected, formulaSelected, batchSizeValid, canSubmit});
+}
+
+function resetProductData() {
+    console.log('Resetting product data');
+    productData = null;
+    $('#unitField').val('');
+    $('#batchUnit').text('units');
+}
+
+function resetFormulaData() {
+    console.log('Resetting formula data');
+    formulaData = null;
+    $('#formulaInfoCard').hide();
+    $('#rawMaterialsCard').hide();
+    $('#productionSummaryCard').hide();
+    $('#formulaCost').val('');
+    $('#totalProductionPrice').val('');
+    $('#maxBatchSize').text('-');
+}
+
+function showAlert(message, type) {
+    console.log('=== SHOWING ALERT ===', type, message);
+    
+    $('.alert-dismissible').remove();
+    
+    const alertClass = type === 'danger' ? 'alert-danger' : 
+                      type === 'success' ? 'alert-success' : 
+                      type === 'info' ? 'alert-info' : 'alert-warning';
+    
+    const alert = `
+        <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+            ${message}
+            <button type="button" class="close" data-dismiss="alert">
+                <span>&times;</span>
+            </button>
+        </div>
+    `;
+    $('.container-fluid').prepend(alert);
+    
+    if (type === 'success' || type === 'info') {
+        setTimeout(function() {
+            $('.alert-dismissible').fadeOut();
+        }, 4000);
+    }
+}
+
+console.log('=== PRODUCTION NEW SCRIPT LOADED COMPLETELY ===');
+</script>
+{% endblock %}

@@ -1,0 +1,584 @@
+{% extends "base.html" %}
+
+{% block page_title %}Purchases{% endblock %}
+
+{% block content %}
+<style>
+/* Style for raw material rows */
+.raw-material-row {
+    background-color: #f8f9fa;
+}
+
+/* Style for quantity inputs */
+.quantity-input {
+    max-width: 80px;
+    text-align: center;
+}
+
+/* Style for unit price and total */
+.unit-price, .total-price {
+    font-family: monospace;
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* Style for discount input */
+.discount-input {
+    max-width: 70px;
+    text-align: center;
+}
+
+/* Alert styles */
+.alert {
+    margin: 1rem 0;
+    padding: 1rem;
+    border-radius: 0.25rem;
+}
+
+/* Responsive table */
+@media (max-width: 768px) {
+    .table-responsive {
+        font-size: 0.875rem;
+    }
+    
+    .btn-sm {
+        padding: 0.25rem 0.5rem;
+        font-size: 0.75rem;
+    }
+}
+</style>
+
+<script>
+// Global variables
+let items = [];
+let suppliers = [];
+let currentPurchase = null;
+let currentItemType = 'all'; // 'all', 'product', 'raw_material'
+
+// Initialize the page
+document.addEventListener('DOMContentLoaded', function() {
+    initItemSearch();
+    // Remove DataTable initialization - let purchases.js handle the table
+    // initItemsTable();
+});
+
+// Initialize item search with autocomplete
+function initItemSearch() {
+    const itemSearch = document.getElementById('item-search');
+    const suggestions = document.getElementById('item-suggestions');
+    
+    itemSearch.addEventListener('input', function() {
+        const query = this.value.trim();
+        if (query.length < 2) {
+            suggestions.style.display = 'none';
+            return;
+        }
+        
+        // Fetch items matching the query (default to raw materials)
+        fetch(`/purchases/api/search-items?type=raw_material&q=${encodeURIComponent(query)}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.length === 0) {
+                    suggestions.innerHTML = '<div class="suggestion-item">No items found</div>';
+                    suggestions.style.display = 'block';
+                    return;
+                }
+                
+                suggestions.innerHTML = data.map(item => `
+                    <div class="suggestion-item" 
+                         data-id="${item.id}"
+                         data-type="${item.type}"
+                         data-name="${item.name}"
+                         data-price="${item.price}"
+                         data-in-stock="${item.in_stock}"
+                         data-unit="${item.unit || 'pcs'}">
+                        <strong>${item.name}</strong>
+                        <small class="text-muted">${item.sku} - ${item.in_stock} ${item.unit || 'pcs'} in stock</small>
+                        <span class="badge ${item.type === 'product' ? 'bg-primary' : 'bg-secondary'} float-end">
+                            ${item.type === 'product' ? 'Product' : 'Raw Material'}
+                        </span>
+                    </div>
+                `).join('');
+                
+                suggestions.style.display = 'block';
+                
+                // Add click handler for suggestions
+                document.querySelectorAll('.suggestion-item').forEach(item => {
+                    item.addEventListener('click', function() {
+                        const id = this.getAttribute('data-id');
+                        const type = this.getAttribute('data-type');
+                        const name = this.getAttribute('data-name');
+                        const price = parseFloat(this.getAttribute('data-price'));
+                        const inStock = parseFloat(this.getAttribute('data-in-stock'));
+                        const unit = this.getAttribute('data-unit');
+                        
+                        addItemToTable({
+                            id: id,
+                            type: type,
+                            name: name,
+                            price: price,
+                            in_stock: inStock,
+                            unit: unit
+                        });
+                        
+                        itemSearch.value = '';
+                        suggestions.style.display = 'none';
+                        itemSearch.focus();
+                    });
+                });
+            });
+    });
+    
+    // Hide suggestions when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!itemSearch.contains(e.target) && !suggestions.contains(e.target)) {
+            suggestions.style.display = 'none';
+        }
+    });
+    
+    // Add keyboard navigation for suggestions
+    itemSearch.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            const firstSuggestion = suggestions.querySelector('.suggestion-item');
+            if (firstSuggestion) {
+                firstSuggestion.click();
+            }
+        }
+    });
+}
+
+// Update totals
+function updateTotals() {
+    let subtotal = 0;
+    
+    // Calculate subtotal from items
+    items.forEach(item => {
+        subtotal += item.total;
+    });
+    
+    // Apply tax and discount (if any)
+    const taxRate = 0.15; // 15% tax rate (adjust as needed)
+    const taxAmount = subtotal * taxRate;
+    const discountAmount = 0; // Add discount logic if needed
+    const total = subtotal + taxAmount - discountAmount;
+    
+    // Update UI
+    document.getElementById('subtotal').textContent = subtotal.toFixed(2);
+    document.getElementById('tax-amount').textContent = taxAmount.toFixed(2);
+    document.getElementById('discount-amount').textContent = discountAmount.toFixed(2);
+    document.getElementById('total-amount').textContent = total.toFixed(2);
+    
+    // Update items count
+    const productCount = items.filter(i => i.type === 'product').length;
+    const rawMaterialCount = items.filter(i => i.type === 'raw_material').length;
+    
+    document.getElementById('product-count').textContent = productCount;
+    document.getElementById('raw-material-count').textContent = rawMaterialCount;
+    document.getElementById('total-items').textContent = items.length;
+}
+
+// Filter items by type
+function filterItems(type) {
+    currentItemType = type;
+    
+    // Update active button
+    document.getElementById('btn-show-all').classList.remove('active');
+    document.getElementById('btn-show-products').classList.remove('active');
+    document.getElementById('btn-show-raw-materials').classList.remove('active');
+    document.getElementById(`btn-show-${type === 'all' ? 'all' : type + 's'}`).classList.add('active');
+    
+    // Show/hide rows based on type
+    const rows = document.querySelectorAll('#items-table tbody tr');
+    rows.forEach(row => {
+        const rowType = row.getAttribute('data-item-type');
+        if (type === 'all' || rowType === type) {
+            row.style.display = '';
+        } else {
+            row.style.display = 'none';
+        }
+    });
+}
+
+// Initialize items table - removed DataTable initialization
+// The table is now handled by purchases.js with static HTML structure
+
+// Add item to table
+function addItemToTable(item) {
+    // Check if item already exists in the table
+    const existingRow = document.querySelector(`tr[data-item-id="${item.id}"]`);
+    if (existingRow) {
+        // Update quantity if item already exists
+        const quantityInput = existingRow.querySelector('.quantity-input');
+        if (quantityInput) {
+            const newQty = parseFloat(quantityInput.value) + 1;
+            quantityInput.value = newQty;
+            updateRowTotal(existingRow, item.price, newQty);
+        }
+        updateTotals();
+        return;
+    }
+    
+    const table = document.getElementById('items-table');
+    const tbody = table.tBodies[0];
+    const row = document.createElement('tr');
+    row.setAttribute('data-item-id', item.id);
+    row.setAttribute('data-item-type', item.type);
+    
+    if (item.type === 'raw_material') {
+        row.classList.add('raw-material-row');
+    }
+    
+    const columns = [
+        `<td>${item.name} <small class="text-muted d-block">${item.sku || ''}</small></td>`,
+        `<td class="text-nowrap">
+            <span class="badge ${item.type === 'product' ? 'bg-primary' : 'bg-secondary'}">
+                ${item.type === 'product' ? 'Product' : 'Raw Material'}
+            </span>
+        </td>`,
+        `<td><input type="number" value="${item.quantity}" class="form-control form-control-sm"></td>`,
+        `<td>${item.unit_price.toFixed(2)}</td>`,
+        `<td><input type="number" value="${item.discount}" class="form-control form-control-sm"></td>`,
+        `<td>${item.total.toFixed(2)}</td>`,
+        `<td><button class="btn btn-sm btn-danger" onclick="removeItem(this)">Remove</button></td>`
+    ];
+    
+    row.innerHTML = columns.join('');
+    tbody.appendChild(row);
+    
+    // Update totals
+    updateTotals();
+}
+
+// Remove item from table
+function removeItem(button) {
+    const row = button.parentNode.parentNode;
+    row.parentNode.removeChild(row);
+    
+    // Update totals
+    updateTotals();
+}
+</script>
+
+<div class="purchases-module">
+    <!-- Header with New Purchase button -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-shopping-cart"></i> Purchase Management</h4>
+        <button class="btn btn-primary" onclick="newPurchase()" data-shortcut="Ctrl+N">
+            <i class="fas fa-plus"></i> New Purchase
+        </button>
+    </div>
+
+    {% if new_purchase %}
+    <!-- New Purchase Form -->
+    <div class="purchase-form-container">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-shopping-bag"></i> New Purchase - {{ invoice_number }}</h5>
+            </div>
+            <div class="card-body">
+                <form id="purchase-form">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Purchase Number</label>
+                                <input type="text" class="form-control" id="invoice-number" value="{{ invoice_number }}" readonly>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Supplier</label>
+                                <div class="input-group position-relative">
+                                    <input type="text" class="form-control" id="supplier-search" placeholder="Search supplier..." autocomplete="off">
+                                    <button type="button" class="btn btn-outline-secondary" onclick="showSupplierModal()">
+                                        <i class="fas fa-plus"></i>
+                                    </button>
+                                    <div id="supplier-suggestions" class="suggestions-dropdown"></div>
+                                </div>
+                                <input type="hidden" id="supplier-id">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Add Item Row -->
+                    <div class="row mt-2">
+                        <div class="col-md-5">
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="item-search" placeholder="Search product or raw material..." autocomplete="off">
+                                <button class="btn btn-outline-secondary" type="button" id="add-item-btn">
+                                    <i class="fas fa-plus"></i> Add
+                                </button>
+                                <div id="item-suggestions" class="suggestions-dropdown"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Items Table -->
+                    <div class="items-section">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h6><i class="fas fa-box"></i> Items</h6>
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-outline-primary active" id="btn-show-all">All</button>
+                                <button type="button" class="btn btn-outline-primary" id="btn-show-products">Products</button>
+                                <button type="button" class="btn btn-outline-primary" id="btn-show-raw-materials">Raw Materials</button>
+                            </div>
+                        </div>
+                        <div class="table-container">
+                            <table class="table table-bordered" id="items-table">
+                                <thead>
+                                    <tr>
+                                        <th width="25%">Product</th>
+                                        <th width="10%">Quantity</th>
+                                        <th width="12%">Unit Cost</th>
+                                        <th width="10%">Disc %</th>
+                                        <th width="12%">Disc Amt</th>
+                                        <th width="12%">Total</th>
+                                        <th width="10%">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="products-tbody">
+                                    <!-- 50 rows with 7 visible -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Totals Section -->
+                    <div class="row mt-3">
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Notes</label>
+                                <textarea class="form-control" id="purchase-notes" rows="3"></textarea>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="totals-section bg-light p-3 rounded">
+                                <!-- Subtotal -->
+                                <div class="row mb-2">
+                                    <div class="col-6">Subtotal:</div>
+                                    <div class="col-6 text-end">PKR <span id="subtotal">0.00</span></div>
+                                </div>
+                                
+
+                                <!-- Tax -->
+                                <div class="row mb-2 align-items-center">
+                                    <div class="col-6">
+                                        <label for="tax-percent" class="col-form-label-sm">Tax (%):</label>
+                                    </div>
+                                    <div class="col-6">
+                                        <input type="number" class="form-control form-control-sm" id="tax-percent" placeholder="%" value="0.00" min="0">
+                                    </div>
+                                </div>
+
+                                <hr>
+
+                                <!-- Display calculated values -->
+                                <div class="row mb-2">
+                                    <div class="col-8 text-danger">Total Discount:</div>
+                                    <div class="col-4 text-end text-danger">-PKR <span id="total-discount-display">0.00</span></div>
+                                </div>
+                                <div class="row mb-2">
+                                    <div class="col-8">Tax Amount:</div>
+                                    <div class="col-4 text-end">PKR <span id="tax-amount-display">0.00</span></div>
+                                </div>
+                                
+                                <hr>
+                                
+                                <!-- Grand Total -->
+                                <div class="row mb-2">
+                                    <div class="col-6"><strong>Total Amount:</strong></div>
+                                    <div class="col-6 text-end"><strong>PKR <span id="grand-total">0.00</span></strong></div>
+                                </div>
+                                
+                                <!-- Paid Amount -->
+                                <div class="row mb-2">
+                                    <div class="col-6">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text">PKR</span>
+                                            <input type="number" class="form-control form-control-sm" id="paid-amount" placeholder="Paid Amount" min="0" step="0.01" value="0.00">
+                                        </div>
+                                    </div>
+                                    <div class="col-6 text-end">PKR <span id="paid-display">0.00</span></div>
+                                </div>
+                                
+                                <!-- Remaining Dues -->
+                                <div class="row mb-2">
+                                    <div class="col-6"><strong><span id="remaining-dues-label">Remaining Dues:</span></strong></div>
+                                    <div class="col-6 text-end"><strong>PKR <span id="remaining-dues">0.00</span></strong></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Action Buttons -->
+                    <div class="action-buttons mt-3">
+                        <button type="button" class="btn btn-success" onclick="savePurchase()" data-shortcut="Ctrl+S">
+                            <i class="fas fa-save"></i> Save Purchase
+                        </button>
+                        <button type="button" class="btn btn-info" onclick="showPrintOptions()" data-shortcut="Ctrl+P">
+                            <i class="fas fa-print"></i> Save & Print
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="clearPurchase()">
+                            <i class="fas fa-times"></i> Clear
+                        </button>
+                        <button type="button" class="btn btn-info" id="print-purchase-btn" onclick="printLastPurchase()" style="display: none;">
+                            <i class="fas fa-print"></i> Print Receipt
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <!-- Purchases List -->
+    <div class="purchases-list-container">
+        <div class="card">
+            <div class="card-header">
+                <h5><i class="fas fa-list"></i> Recent Purchases</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-striped" id="purchases-table">
+                        <thead>
+                            <tr>
+                                <th>Invoice</th>
+                                <th>Supplier</th>
+                                <th>Total</th>
+                                <th>Paid</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for purchase in purchases %}
+                            <tr>
+                                <td>{{ purchase.invoice_number }}</td>
+                                <td>{{ purchase.supplier.name if purchase.supplier else 'Unknown' }}</td>
+                                <td>PKR {{ "{:,.2f}".format(purchase.total_amount) }}</td>
+                                <td>PKR {{ "{:,.2f}".format(purchase.paid_amount) }}</td>
+                                <td>
+                                    <span class="badge bg-{{ 'success' if purchase.payment_status == 'paid' else 'warning' if purchase.payment_status == 'partial' else 'danger' }}">
+                                        {{ purchase.payment_status.title() }}
+                                    </span>
+                                </td>
+                                <td>{{ purchase.purchase_date.strftime('%d/%m/%Y %H:%M') }}</td>
+                                <td>
+                                    <button class="btn btn-sm btn-outline-primary" onclick="viewPurchase('{{ purchase.id }}')" title="View Details">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-warning" onclick="editPurchaseReturn('{{ purchase.id }}')" title="Edit (return)">
+                                        <i class="fas fa-exchange-alt"></i>
+                                    </button>
+                                    <a href="{{ url_for('purchases.purchase_receipt', purchase_id=purchase.id) }}" class="btn btn-sm btn-outline-info" target="_blank" title="Print Thermal">
+                                        <i class="fas fa-print"></i>
+                                    </a>
+                                    <a href="{{ url_for('purchases.purchase_receipt', purchase_id=purchase.id, format='a4') }}" class="btn btn-sm btn-outline-success" target="_blank" title="Print A4">
+                                        <i class="fas fa-file-alt"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Supplier Modal -->
+<div class="modal fade" id="supplierModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add New Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="supplier-form">
+                    <div class="mb-3">
+                        <label class="form-label">Name *</label>
+                        <input type="text" class="form-control" id="new-supplier-name" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Phone</label>
+                        <input type="text" class="form-control" id="new-supplier-phone">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-control" id="new-supplier-email">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" id="new-supplier-address" rows="2"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveNewSupplier()">Save Supplier</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Print Options Modal -->
+<div class="modal fade" id="printOptionsModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Print Options</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-6 text-center">
+                        <button type="button" class="btn btn-primary btn-lg" onclick="saveAndPrint('thermal')" style="width: 100%; height: 100px;">
+                            <i class="fas fa-receipt fa-2x"></i><br>
+                            <small>Thermal Print</small><br>
+                            <small class="text-muted">(80mm)</small>
+                        </button>
+                    </div>
+                    <div class="col-6 text-center">
+                        <button type="button" class="btn btn-success btn-lg" onclick="saveAndPrint('a4')" style="width: 100%; height: 100px;">
+                            <i class="fas fa-file-alt fa-2x"></i><br>
+                            <small>A4 Print</small><br>
+                            <small class="text-muted">(210mm x 297mm)</small>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/purchases.js') }}"></script>
+<!-- Modal for viewing purchase details -->
+<div class="modal fade" id="purchaseJsonModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Purchase Details</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="purchase-modal-body">
+        <!-- Filled by JS: header + table -->
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if return_data %}
+<div id="return-data" data-json='{{ return_data | tojson | safe }}' style="display:none"></div>
+{% endif %}
+{% endblock %}

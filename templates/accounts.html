@@ -1,0 +1,398 @@
+{% extends "base.html" %}
+
+{% block page_title %}Accounts{% endblock %}
+
+{% block content %}
+<div class="accounts-module">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-calculator"></i> Accounts & Ledger</h4>
+        <button class="btn btn-primary" onclick="showCashTransactionModal()">
+            <i class="fas fa-plus"></i> Add Transaction
+        </button>
+    </div>
+
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="smart-card cash-in-card">
+                <div class="card-icon">
+                    <i class="fas fa-arrow-down"></i>
+                </div>
+                <div class="card-content">
+                    <h3 id="cash-in-total">PKR 0.00</h3>
+                    <p>Cash In (Today)</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="smart-card cash-out-card">
+                <div class="card-icon">
+                    <i class="fas fa-arrow-up"></i>
+                </div>
+                <div class="card-content">
+                    <h3 id="cash-out-total">PKR 0.00</h3>
+                    <p>Cash Out (Today)</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="smart-card net-flow-card">
+                <div class="card-icon">
+                    <i class="fas fa-balance-scale"></i>
+                </div>
+                <div class="card-content">
+                    <h3 id="net-cash-flow">PKR 0.00</h3>
+                    <p>Net Cash Flow</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="smart-card profit-card">
+                <div class="card-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="card-content">
+                    <h3 id="net-profit">PKR 0.00</h3>
+                    <p>Net Profit (Today)</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Day Book -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5><i class="fas fa-book"></i> Day Book</h5>
+                        <input type="date" class="form-control w-auto" id="daybook-date" onchange="loadDayBook()">
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Time</th>
+                                    <th>Type</th>
+                                    <th>Description</th>
+                                    <th>Cash In</th>
+                                    <th>Cash Out</th>
+                                    <th>User</th>
+                                </tr>
+                            </thead>
+                            <tbody id="daybook-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-pie"></i> Cash Summary</h5>
+                </div>
+                <div class="card-body">
+                    <div class="summary-item">
+                        <div class="summary-label">Daily Sales:</div>
+                        <div class="summary-value text-success" id="daily-sales">PKR 0.00</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Daily Purchases:</div>
+                        <div class="summary-value text-warning" id="daily-purchases">PKR 0.00</div>
+                    </div>
+                    <hr>
+                    <div class="summary-item">
+                        <div class="summary-label">Cash In:</div>
+                        <div class="summary-value text-info" id="summary-cash-in">PKR 0.00</div>
+                    </div>
+                    <div class="summary-item">
+                        <div class="summary-label">Cash Out:</div>
+                        <div class="summary-value text-danger" id="summary-cash-out">PKR 0.00</div>
+                    </div>
+                    <hr>
+                    <div class="summary-item">
+                        <div class="summary-label"><strong>Net Cash Flow:</strong></div>
+                        <div class="summary-value fw-bold" id="summary-net-flow">PKR 0.00</div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Monthly Summary Chart -->
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h6><i class="fas fa-chart-bar"></i> Monthly Trend</h6>
+                </div>
+                <div class="card-body">
+                    <canvas id="monthlyChart" height="200"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cash Transaction Modal -->
+<div class="modal fade" id="cashTransactionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Add Cash Transaction</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="cash-transaction-form">
+                    <div class="mb-3">
+                        <label class="form-label">Transaction Type *</label>
+                        <select class="form-select" id="transaction-type" required>
+                            <option value="">Select Type</option>
+                            <option value="cash_in">Cash In</option>
+                            <option value="cash_out">Cash Out</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Amount *</label>
+                        <input type="number" class="form-control" id="transaction-amount" step="0.01" min="0" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description *</label>
+                        <input type="text" class="form-control" id="transaction-description" placeholder="e.g., Office supplies, Electricity bill" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveCashTransaction()">Save Transaction</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+let monthlyChart;
+
+function loadDayBook() {
+    const selectedDate = document.getElementById('daybook-date').value;
+    
+    showLoading();
+    fetch(`/accounts/api/daybook?date=${selectedDate}`)
+        .then(async (response) => {
+            const text = await response.text();
+            try { return JSON.parse(text); } catch (e) { throw new Error(text); }
+        })
+        .then(data => {
+            // Update summary cards
+            document.getElementById('cash-in-total').textContent = `PKR ${data.cash_in_total.toLocaleString()}`;
+            document.getElementById('cash-out-total').textContent = `PKR ${data.cash_out_total.toLocaleString()}`;
+            document.getElementById('net-cash-flow').textContent = `PKR ${data.net_cash_flow.toLocaleString()}`;
+            document.getElementById('net-profit').textContent = `PKR ${data.net_profit.toLocaleString()}`;
+            
+            // Update side panel summary
+            document.getElementById('daily-sales').textContent = `PKR ${data.daily_sales.toLocaleString()}`;
+            document.getElementById('daily-purchases').textContent = `PKR ${data.daily_purchases.toLocaleString()}`;
+            document.getElementById('summary-cash-in').textContent = `PKR ${data.cash_in_total.toLocaleString()}`;
+            document.getElementById('summary-cash-out').textContent = `PKR ${data.cash_out_total.toLocaleString()}`;
+            document.getElementById('summary-net-flow').textContent = `PKR ${data.net_cash_flow.toLocaleString()}`;
+            
+            // Update net flow card color
+            const netFlowCard = document.querySelector('.net-flow-card h3');
+            if (data.net_cash_flow >= 0) {
+                netFlowCard.className = 'text-success';
+            } else {
+                netFlowCard.className = 'text-danger';
+            }
+            
+            // Load transactions table
+            const tbody = document.getElementById('daybook-tbody');
+            tbody.innerHTML = '';
+            
+            data.transactions.forEach(transaction => {
+                const getTransactionBadge = (type) => {
+                    switch(type) {
+                        case 'sale': return 'bg-success';
+                        case 'purchase': return 'bg-warning';
+                        case 'expense': return 'bg-danger';
+                        case 'manual': return transaction.transaction_type === 'cash_in' ? 'bg-success' : 'bg-danger';
+                        default: return 'bg-secondary';
+                    }
+                };
+                
+                const getTransactionLabel = (type, transactionType) => {
+                    switch(type) {
+                        case 'sale': return 'Sale';
+                        case 'purchase': return 'Purchase';
+                        case 'expense': return 'Expense';
+                        case 'manual': return transactionType === 'cash_in' ? 'Cash In' : 'Cash Out';
+                        default: return transactionType;
+                    }
+                };
+                
+                const row = `
+                    <tr>
+                        <td>${new Date(transaction.transaction_date).toLocaleTimeString()}</td>
+                        <td>
+                            <span class="badge ${getTransactionBadge(transaction.reference_type)}">
+                                ${getTransactionLabel(transaction.reference_type, transaction.transaction_type)}
+                            </span>
+                        </td>
+                        <td>${transaction.description}</td>
+                        <td class="text-success">
+                            ${transaction.transaction_type === 'cash_in' ? `PKR ${transaction.amount.toLocaleString()}` : '-'}
+                        </td>
+                        <td class="text-danger">
+                            ${transaction.transaction_type === 'cash_out' ? `PKR ${transaction.amount.toLocaleString()}` : '-'}
+                        </td>
+                        <td>${transaction.user}</td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+            });
+            
+            hideLoading();
+        })
+        .catch(error => {
+            console.error('Error loading daybook:', error);
+            showToast('Error loading daybook data', 'error');
+            hideLoading();
+        });
+}
+
+function showCashTransactionModal() {
+    document.getElementById('cash-transaction-form').reset();
+    const modal = new bootstrap.Modal(document.getElementById('cashTransactionModal'));
+    modal.show();
+}
+
+function saveCashTransaction() {
+    const formData = {
+        transaction_type: document.getElementById('transaction-type').value,
+        amount: parseFloat(document.getElementById('transaction-amount').value),
+        description: document.getElementById('transaction-description').value
+    };
+    
+    if (!formData.transaction_type || !formData.amount || !formData.description) {
+        showToast('Please fill in all required fields', 'error');
+        return;
+    }
+    
+    if (formData.amount <= 0) {
+        showToast('Amount must be greater than 0', 'error');
+        return;
+    }
+    
+    showLoading();
+    fetch('/accounts/api/cash-transaction', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').getAttribute('content')
+        },
+        body: JSON.stringify(formData)
+    })
+    .then(async (response) => {
+        const text = await response.text();
+        try { return JSON.parse(text); } catch (e) { throw new Error(text); }
+    })
+    .then(data => {
+        if (data.success) {
+            showToast(data.message, 'success');
+            bootstrap.Modal.getInstance(document.getElementById('cashTransactionModal')).hide();
+            loadDayBook(); // Refresh the daybook
+        } else {
+            showToast(data.error || 'Error saving transaction', 'error');
+        }
+        hideLoading();
+    })
+    .catch(error => {
+        console.error('Error saving transaction:', error);
+        showToast('Error saving transaction', 'error');
+        hideLoading();
+    });
+}
+
+function loadMonthlySummary() {
+    fetch('/accounts/api/monthly-summary')
+        .then(async (response) => {
+            const text = await response.text();
+            try { return JSON.parse(text); } catch (e) { throw new Error(text); }
+        })
+        .then(data => {
+            const ctx = document.getElementById('monthlyChart').getContext('2d');
+            
+            if (monthlyChart) {
+                monthlyChart.destroy();
+            }
+            
+            monthlyChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: data.map(item => item.month_name),
+                    datasets: [{
+                        label: 'Sales',
+                        data: data.map(item => item.sales),
+                        backgroundColor: 'rgba(40, 167, 69, 0.8)',
+                        borderColor: 'rgba(40, 167, 69, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Purchases',
+                        data: data.map(item => item.purchases),
+                        backgroundColor: 'rgba(255, 193, 7, 0.8)',
+                        borderColor: 'rgba(255, 193, 7, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Profit',
+                        data: data.map(item => item.profit),
+                        backgroundColor: 'rgba(0, 123, 255, 0.8)',
+                        borderColor: 'rgba(0, 123, 255, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: true,
+                            position: 'top'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'PKR ' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .catch(error => {
+            console.error('Error loading monthly summary:', error);
+        });
+}
+
+// Initialize page
+document.addEventListener('DOMContentLoaded', function() {
+    // Set today's date
+    document.getElementById('daybook-date').value = new Date().toISOString().split('T')[0];
+    
+    // Load initial data
+    loadDayBook();
+    loadMonthlySummary();
+});
+
+// Auto-refresh daybook every 5 minutes
+setInterval(loadDayBook, 300000);
+</script>
+{% endblock %}

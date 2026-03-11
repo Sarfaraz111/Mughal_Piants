@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{% block title %}MUGHAL PAINTS - POS System{% endblock %}</title>
+
+    <!-- Bootstrap 5 CSS (local) -->
+    <link href="{{ url_for('static', filename='css/bootstrap/bootstrap.min.css') }}" rel="stylesheet">
+    <!-- Font Awesome for icons (local) -->
+    <link href="{{ url_for('static', filename='css/css/all.min.css') }}" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+    <!-- DataTables CSS -->
+    <link rel="stylesheet" type="text/css" href="{{ url_for('static', filename='lib/dataTables.bootstrap5.min.css') }}">
+    <style>
+        /* Preload critical fonts */
+        @font-face {
+            font-family: 'Font Awesome 6 Free';
+            font-style: normal;
+            font-weight: 900;
+            font-display: block;
+            src: url("{{ url_for('static', filename='css/webfonts/fa-solid-900.woff2') }}") format("woff2");
+        }
+        @font-face {
+            font-family: 'Font Awesome 6 Brands';
+            font-style: normal;
+            font-weight: 400;
+            font-display: block;
+            src: url("{{ url_for('static', filename='css/webfonts/fa-brands-400.woff2') }}") format("woff2");
+        }
+    </style>
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    {% if current_user.is_authenticated %}
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="sidebar">
+        <div class="sidebar-header">
+            <h4><i class="fas fa-paint-roller"></i> MUGHAL PAINTS</h4>
+        </div>
+
+        <div class="sidebar-menu">
+            <a href="{{ url_for('admin.dashboard') }}" class="menu-item" data-page="dashboard">
+                <i class="fas fa-tachometer-alt"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="{{ url_for('sales.index') }}" class="menu-item" data-page="sales">
+                <i class="fas fa-cash-register"></i>
+                <span>Sales</span>
+            </a>
+
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('purchases.index') }}" class="menu-item" data-page="purchases">
+                <i class="fas fa-shopping-cart"></i>
+                <span>Purchases</span>
+            </a>
+            {% endif %}
+
+            <a href="{{ url_for('inventory.index') }}" class="menu-item" data-page="inventory">
+                <i class="fas fa-warehouse"></i>
+                <span>Inventory</span>
+            </a>
+            
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('production.index') }}" class="menu-item" data-page="production">
+                <i class="fas fa-industry"></i>
+                <span>Production</span>
+            </a>
+            
+            <a href="{{ url_for('formulas.list_formulas') }}" class="menu-item" data-page="formulas">
+                <i class="fas fa-flask"></i>
+                <span>Formulas</span>
+            </a>
+
+            <a href="{{ url_for('raw_materials.index') }}" class="menu-item" data-page="raw-materials">
+                <i class="fas fa-boxes"></i>
+                <span>Raw Materials</span>
+            </a>
+            {% endif %}
+
+            <a href="{{ url_for('customers.index') }}" class="menu-item" data-page="customers">
+                <i class="fas fa-users"></i>
+                <span>Customers</span>
+            </a>
+
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('suppliers.index') }}" class="menu-item" data-page="suppliers">
+                <i class="fas fa-truck"></i>
+                <span>Suppliers</span>
+            </a>
+            {% endif %}
+
+            {% if current_user.role in ['admin', 'cashier'] %}
+            <div class="menu-group">
+                <a href="{{ url_for('expenses.index') }}" class="menu-item" data-page="expenses">
+                    <i class="fas fa-file-invoice-dollar"></i>
+                    <span>Expenses</span>
+                </a>
+                {% if current_user.role == 'admin' %}
+                <a href="{{ url_for('monthly_expenses.index') }}" class="menu-item submenu" data-page="monthly-expenses">
+                    <i class="fas fa-calendar-alt ml-4"></i>
+                    <span>Monthly Dues</span>
+                </a>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('accounts.index') }}" class="menu-item" data-page="accounts">
+                <i class="fas fa-calculator"></i>
+                <span>Accounts</span>
+            </a>
+
+            <a href="{{ url_for('reports.index') }}" class="menu-item" data-page="reports">
+                <i class="fas fa-chart-bar"></i>
+                <span>Reports</span>
+            </a>
+            {% endif %}
+
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('users.index') }}" class="menu-item" data-page="users">
+                <i class="fas fa-user-cog"></i>
+                <span>Users</span>
+            </a>
+
+            <a href="{{ url_for('settings.index') }}" class="menu-item" data-page="settings">
+                <i class="fas fa-cog"></i>
+                <span>Settings</span>
+            </a>
+            {% endif %}
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main id="main-content" class="main-content">
+        <!-- Top Navigation -->
+        <nav class="top-nav">
+            <div class="nav-left">
+                <button id="sidebar-toggle" class="btn btn-outline-primary">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <span class="page-title">{% block page_title %}Dashboard{% endblock %}</span>
+            </div>
+
+            <div class="nav-right">
+                <div class="user-info">
+                    <i class="fas fa-user-circle"></i>
+                    <span>{{ current_user.username }}</span>
+                    <div class="dropdown">
+                        <button class="btn btn-link dropdown-toggle" type="button" id="userDropdown" data-bs-toggle="dropdown">
+                            <i class="fas fa-chevron-down"></i>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li><a class="dropdown-item" href="#" onclick="changePassword()">Change Password</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}">Logout</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Content Area -->
+        <div class="content-area">
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="alert-container">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show">
+                                {{ message }}
+                                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+    {% else %}
+    <!-- Login Page Layout -->
+    <div class="login-container">
+        {% block login_content %}{% endblock %}
+    </div>
+    {% endif %}
+
+    <!-- Toast Container -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" id="toast-container"></div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="loading-overlay">
+        <div class="spinner-border text-primary" role="status">
+            <span class="visually-hidden">Loading...</span>
+        </div>
+    </div>
+
+    <!-- jQuery (from CDN) -->
+    <script src="{{ url_for('static', filename='lib/jquery-3.6.0.min.js') }}"></script>
+    
+    <!-- DataTables JS (from CDN) -->
+    <script type="text/javascript" charset="utf8" src="{{ url_for('static', filename='lib/jquery.dataTables.min.js') }}"></script>
+    <script type="text/javascript" charset="utf8" src="{{ url_for('static', filename='lib/dataTables.bootstrap5.min.js') }}"></script>
+    
+    <!-- Bootstrap Bundle with Popper (local) -->
+    <script src="{{ url_for('static', filename='js/bootstrap.bundle.min.js') }}"></script>
+    <!-- Chart.js for reports (local) -->
+    <script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+    <!-- Print.js for receipt printing (local) -->
+    <script src="{{ url_for('static', filename='js/print.min.js') }}"></script>
+
+    <!-- Main JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

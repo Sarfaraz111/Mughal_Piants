@@ -1,0 +1,148 @@
+{% extends "base.html" %}
+
+{% block page_title %}Stock History - {{ product.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h4><i class="fas fa-boxes me-2"></i>Product Stock Movement History</h4>
+        <div>
+            <button class="btn btn-outline-primary me-2" onclick="window.print()">
+                <i class="fas fa-print me-1"></i> Print History
+            </button>
+            <a href="{{ url_for('inventory.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Inventory
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5 class="text-primary mb-3">Product Information</h5>
+                    <p class="mb-1"><strong>Name:</strong> {{ product.name }}</p>
+                    <p class="mb-1"><strong>SKU:</strong> {{ product.sku }}</p>
+                    <p class="mb-1"><strong>Category:</strong> {{ product.category or 'N/A' }}</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <h5 class="text-primary mb-3">Current Stock</h5>
+                    <div class="display-6 mb-2">
+                        {{ product.in_stock }} {{ product.unit }}
+                    </div>
+                    {% if product.in_stock <= product.min_stock_level %}
+                        <span class="badge bg-danger p-2">Low Stock Alert</span>
+                    {% else %}
+                        <span class="badge bg-success p-2">Stock Level Normal</span>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white border-bottom">
+            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Stock Movement Log</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="stock-table">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Date & Time</th>
+                            <th>Type</th>
+                            <th class="text-center">Quantity</th>
+                            <th>Reference</th>
+                            <th>User</th>
+                            <th class="pe-4">Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stock-tbody">
+                        <!-- Stock items will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+
+        .card {
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .container-fluid {
+            width: 100% !important;
+            padding: 0 !important;
+        }
+    }
+
+    .text-in {
+        color: #198754;
+        font-weight: bold;
+    }
+
+    .text-out {
+        color: #dc3545;
+        font-weight: bold;
+    }
+
+    .text-adjustment {
+        color: #0dcaf0;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        loadStockHistory();
+    });
+
+    function loadStockHistory() {
+        showLoading();
+        const productId = {{ product.id }};
+
+        fetch(`/inventory/api/stock-movements/${productId}`)
+            .then(response => response.json())
+            .then(movements => {
+                const tbody = document.getElementById('stock-tbody');
+                tbody.innerHTML = '';
+
+                if (movements.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4 text-muted">No stock movements found for this product.</td></tr>';
+                } else {
+                    movements.forEach(item => {
+                        const typeClass = `text-${item.movement_type}`;
+                        const quantityPrefix = item.movement_type === 'in' ? '+' : item.movement_type === 'out' ? '-' : '';
+
+                        const row = `
+                            <tr>
+                                <td class="ps-4">${new Date(item.created_at).toLocaleString()}</td>
+                                <td><span class="badge bg-light text-dark border">${item.movement_type.toUpperCase()}</span></td>
+                                <td class="text-center ${typeClass}">${quantityPrefix}${item.quantity}</td>
+                                <td>${item.reference_type} ${item.reference_id ? '#' + item.reference_id : ''}</td>
+                                <td>${item.user}</td>
+                                <td class="pe-4 text-muted small">${item.notes || '-'}</td>
+                            </tr>
+                        `;
+                        tbody.innerHTML += row;
+                    });
+                }
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error loading stock history:', error);
+                showToast('Error loading stock history data', 'error');
+                hideLoading();
+            });
+    }
+</script>
+{% endblock %}

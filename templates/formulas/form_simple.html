@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+
+{% block title %}{% if formula_id %}Edit Formula{% else %}New Formula{% endif %} - AHAD POS{% endblock %}
+
+{% block content %}
+<div class="container">
+    <h1>{% if formula_id %}Edit Formula{% else %}New Formula{% endif %}</h1>
+    
+    <form method="POST" id="formulaForm">
+        {{ form.hidden_tag() }}
+        
+        <div class="row">
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label for="name" class="form-label">Formula Name</label>
+                    {{ form.name(class="form-control") }}
+                </div>
+            </div>
+            <div class="col-md-6">
+                <div class="mb-3">
+                    <label for="description" class="form-label">Description</label>
+                    {{ form.description(class="form-control") }}
+                </div>
+            </div>
+        </div>
+        
+        <div class="mb-3">
+            <label class="form-label">Materials</label>
+            <table class="table table-bordered" id="materialsTable">
+                <thead class="table-light">
+                    <tr>
+                        <th>Material</th>
+                        <th class="text-center">Unit</th>
+                        <th class="text-end">Unit Price</th>
+                        <th class="text-end">Usage Qty</th>
+                        <th class="text-end">Total</th>
+                        <th class="text-center">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="materialsBody">
+                    <!-- Rows will be added here -->
+                </tbody>
+                <tfoot class="table-active">
+                    <tr>
+                        <th colspan="3" class="text-end">Total Consumption/Expense:</th>
+                        <th id="totalQty" class="text-end">0.000</th>
+                        <th id="totalPrice" class="text-end">0.00</th>
+                        <th></th>
+                    </tr>
+                </tfoot>
+            </table>
+            <button type="button" class="btn btn-primary" id="addMaterialBtn">Add Material</button>
+        </div>
+        
+        <button type="submit" class="btn btn-success">Save Formula</button>
+    </form>
+</div>
+
+<!-- JavaScript -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const materialsBody = document.getElementById('materialsBody');
+    const addBtn = document.getElementById('addMaterialBtn');
+    const form = document.getElementById('formulaForm');
+    
+    // Add first row
+    addMaterialRow();
+    
+    // Add row button click handler
+    addBtn.addEventListener('click', addMaterialRow);
+    
+    // Form submission
+    document.getElementById('formulaForm').addEventListener('submit', function(e) {
+        // Client-side validation
+        const materialRows = document.querySelectorAll('.material-row');
+        let hasValidMaterial = false;
+        
+        // First, remove any existing hidden fields to prevent duplicates
+        document.querySelectorAll('input[type="hidden"][name^="material_"]').forEach(el => el.remove());
+        
+        // Collect all material data
+        materialRows.forEach((row, index) => {
+            const materialSelect = row.querySelector('.material-select');
+            const usageQty = row.querySelector('.usage-qty');
+            
+            if (materialSelect.value && parseFloat(usageQty.value) > 0) {
+                hasValidMaterial = true;
+                
+                // Create hidden fields for the form submission
+                const materialIdInput = document.createElement('input');
+                materialIdInput.type = 'hidden';
+                materialIdInput.name = `material_id_${index}`;
+                materialIdInput.value = materialSelect.value;
+                
+                const usageQtyInput = document.createElement('input');
+                usageQtyInput.type = 'hidden';
+                usageQtyInput.name = `usage_qty_${index}`;
+                usageQtyInput.value = usageQty.value;
+                
+                // Add the hidden fields to the form
+                this.appendChild(materialIdInput);
+                this.appendChild(usageQtyInput);
+            }
+        });
+        
+        if (!hasValidMaterial) {
+            e.preventDefault();
+            alert('Please add at least one material with a quantity greater than 0');
+            return false;
+        }
+        
+        // Show loading state
+        const submitBtn = this.querySelector('button[type="submit"]');
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+        }
+        
+        // The form will now submit with all the material data
+        return true;
+    });
+
+    // Handle remove row
+    document.addEventListener('click', function(e) {
+        if (e.target.closest('.remove-row')) {
+            const row = e.target.closest('tr');
+            const rows = document.querySelectorAll('.material-row');
+            
+            if (rows.length > 1) {
+                row.remove();
+                updateTotals();
+            } else {
+                // Reset the last row instead of removing it
+                const select = row.querySelector('select');
+                const qtyInput = row.querySelector('.usage-qty');
+                if (select) select.value = '';
+                if (qtyInput) qtyInput.value = '0.000';
+                updateRowTotal(qtyInput);
+            }
+        }
+    });
+    
+    function addMaterialRow() {
+        const row = document.createElement('tr');
+        row.className = 'material-row';
+        const rowIndex = document.querySelectorAll('.material-row').length;
+        
+        row.innerHTML = `
+            <td>
+                <select name="material_id_${rowIndex}" class="form-select material-select" required>
+                    <option value="">Select Material</option>
+                    {% for material in materials %}
+                    <option value="{{ material.id }}" 
+                            data-unit="{{ material.unit }}" 
+                            data-price="{{ material.cost_per_unit or 0 }}">
+                        {{ material.name }} ({{ material.unit }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </td>
+            <td class="unit-cell text-center">-</td>
+            <td class="unit-price text-end">0.00</td>
+            <td>
+                <input type="number" name="usage_qty_${rowIndex}" class="form-control text-end usage-qty" 
+                       step="0.001" min="0.001" value="0.001" required
+                       oninput="updateRowTotal(this)">
+            </td>
+            <td class="total-price text-end">0.00</td>
+            <td class="text-center">
+                <button type="button" class="btn btn-danger btn-sm remove-row">
+                    <i class="fas fa-times"></i>
+                </button>
+            </td>
+        `;
+        
+        // Add event listeners
+        const select = row.querySelector('.material-select');
+        const unitCell = row.querySelector('.unit-cell');
+        const unitPriceCell = row.querySelector('.unit-price');
+        const qtyInput = row.querySelector('.usage-qty');
+        
+        // Material selection
+        select.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            unitCell.textContent = selectedOption.dataset.unit || '-';
+            unitPriceCell.textContent = parseFloat(selectedOption.dataset.price || 0).toFixed(2);
+            updateRowTotal(qtyInput);
+        });
+        
+        // Quantity input
+        qtyInput.addEventListener('input', function() {
+            updateRowTotal(this);
+        });
+        
+        materialsBody.appendChild(row);
+        updateTotals();
+    }
+
+    // Update row total
+    function updateRowTotal(input) {
+        const row = input.closest('tr');
+        const price = parseFloat(row.querySelector('.unit-price').textContent) || 0;
+        const qty = parseFloat(input.value) || 0;
+        const total = (price * qty).toFixed(2);
+        row.querySelector('.total-price').textContent = total;
+        updateTotals();
+    }
+
+    // Update grand totals
+    function updateTotals() {
+        let totalQty = 0;
+        let totalPrice = 0;
+        
+        // Debug: Log all rows being processed
+        const rows = document.querySelectorAll('tr.material-row');
+        console.log('Updating totals. Found rows:', rows.length);
+        
+        rows.forEach((row, index) => {
+            const qtyInput = row.querySelector('.usage-qty');
+            const priceCell = row.querySelector('.total-price');
+            
+            const qty = parseFloat(qtyInput.value) || 0;
+            const price = parseFloat(priceCell.textContent) || 0;
+            
+            console.log(`Row ${index + 1}: Qty=${qty}, Price=${price}`);
+            
+            totalQty += qty;
+            totalPrice += price;
+        });
+        
+        console.log('Final totals - Qty:', totalQty, 'Price:', totalPrice);
+        
+        const totalQtyEl = document.getElementById('totalQty');
+        const totalPriceEl = document.getElementById('totalPrice');
+        
+        if (totalQtyEl) totalQtyEl.textContent = totalQty.toFixed(3);
+        if (totalPriceEl) totalPriceEl.textContent = totalPrice.toFixed(2);
+    }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "raw_materials/base.html" %}
+
+{% block page_title %}{{ raw_material.name }} - Details{% endblock %}
+
+{% block content_title %}{{ raw_material.name }}{% endblock %}
+
+{% block raw_materials_content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">Material Details</h6>
+                <div>
+                    <a href="{{ url_for('raw_materials.edit', id=raw_material.id) }}" class="btn btn-sm btn-warning">
+                        <i class="fas fa-edit"></i> Edit
+                    </a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-6">
+                        <h6 class="font-weight-bold">Basic Information</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Name:</th>
+                                <td>{{ raw_material.name }}</td>
+                            </tr>
+                            <tr>
+                                <th>Description:</th>
+                                <td>{{ raw_material.description or 'N/A' }}</td>
+                            </tr>
+                            <tr>
+                                <th>Unit:</th>
+                                <td>{{ raw_material.unit }}</td>
+                            </tr>
+                            <tr>
+                                <th>Status:</th>
+                                <td>
+                                    {% if raw_material.is_active %}
+                                        <span class="badge badge-success">Active</span>
+                                    {% else %}
+                                        <span class="badge badge-secondary">Inactive</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                    <div class="col-md-6">
+                        <h6 class="font-weight-bold">Inventory</h6>
+                        <table class="table table-sm">
+                            <tr>
+                                <th>Current Stock:</th>
+                                <td>{{ "%.3f"|format(raw_material.current_stock) }} {{ raw_material.unit }}</td>
+                            </tr>
+                            <tr>
+                                <th>Minimum Stock Level:</th>
+                                <td>{{ "%.3f"|format(raw_material.min_stock_level) }} {{ raw_material.unit }}</td>
+                            </tr>
+                            <tr>
+                                <th>Cost per Unit:</th>
+                                <td>₹{{ "%.2f"|format(raw_material.cost_per_unit) }} / {{ raw_material.unit }}</td>
+                            </tr>
+                            <tr>
+                                <th>Last Purchase Price:</th>
+                                <td>
+                                    {% if raw_material.last_purchase_price %}
+                                        ₹{{ "%.2f"|format(raw_material.last_purchase_price) }} / {{ raw_material.unit }}
+                                    {% else %}
+                                        N/A
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between mt-4">
+                    <a href="{{ url_for('raw_materials.index') }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> Back to List
+                    </a>
+                    <div>
+                        <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                            <i class="fas fa-trash"></i> Delete
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Recent Stock Movements</h6>
+            </div>
+            <div class="card-body">
+                {% if raw_material.stock_movements %}
+                    <div class="list-group list-group-flush">
+                        {% for movement in raw_material.stock_movements|sort(attribute='movement_date', reverse=True)|batch(5)|first %}
+                            <div class="list-group-item list-group-item-action flex-column align-items-start">
+                                <div class="d-flex w-100 justify-content-between">
+                                    <h6 class="mb-1">
+                                        {% if movement.movement_type == 'in' %}
+                                            <span class="text-success">+ {{ "%.3f"|format(movement.quantity) }} {{ raw_material.unit }}</span>
+                                        {% else %}
+                                            <span class="text-danger">- {{ "%.3f"|format(movement.quantity) }} {{ raw_material.unit }}</span>
+                                        {% endif %}
+                                    </h6>
+                                    <small>{{ movement.movement_date.strftime('%Y-%m-%d') }}</small>
+                                </div>
+                                <p class="mb-1">{{ movement.notes or 'No notes' }}</p>
+                                <small>By: {{ movement.user.username }}</small>
+                            </div>
+                        {% endfor %}
+                    </div>
+                    <div class="text-center mt-2">
+                        <a href="{{ url_for('raw_materials.stock_history', id=raw_material.id) }}" class="btn btn-sm btn-link">
+                            View All Movements <i class="fas fa-arrow-right"></i>
+                        </a>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No stock movements recorded yet.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Confirm Deletion</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                Are you sure you want to delete "{{ raw_material.name }}"? This action cannot be undone.
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <form action="{{ url_for('raw_materials.delete', id=raw_material.id) }}" method="POST" class="d-inline">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash"></i> Delete
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

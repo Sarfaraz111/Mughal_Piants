@@ -1,0 +1,142 @@
+{% extends "colors/base.html" %}
+
+{% block page_title %}Color Variants{% endblock %}
+{% block content_title %}Color Variants{% endblock %}
+
+{% block header_actions %}
+    <a href="{{ url_for('colors.new') }}" class="btn btn-primary">
+        <i class="fas fa-plus"></i> Add New Color
+    </a>
+{% endblock %}
+
+{% block colors_content %}
+<div class="card shadow mb-4">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table id="colorsTable" class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Color</th>
+                        <th>Name</th>
+                        <th>Color Code</th>
+                        <th>Manual Code</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for color in colors %}
+                    <tr>
+                        <td>{{ color.id }}</td>
+                        <td>
+                            <div class="color-swatch" 
+                                 style="background-color: {{ color.color_code or '#cccccc' }}; 
+                                        width: 30px; height: 30px; 
+                                        border: 1px solid #ddd; 
+                                        border-radius: 4px;
+                                        box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
+                            </div>
+                        </td>
+                        <td>{{ color.name }}</td>
+                        <td>
+                            {% if color.color_code %}
+                                <code>{{ color.color_code }}</code>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if color.color_code_manual %}
+                                <span class="badge bg-primary">{{ color.color_code_manual }}</span>
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if color.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <button type="button" 
+                                    class="btn btn-outline-danger btn-sm" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#deleteModal{{ color.id }}" 
+                                    title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            
+                            <!-- Delete Confirmation Modal -->
+                            <div class="modal fade" id="deleteModal{{ color.id }}" tabindex="-1" 
+                                 aria-labelledby="deleteModalLabel{{ color.id }}" aria-hidden="true">
+                                <div class="modal-dialog">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="deleteModalLabel{{ color.id }}">
+                                                Delete Color
+                                            </h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" 
+                                                    aria-label="Close"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <p>Are you sure you want to delete the color <strong>{{ color.name }}</strong>?</p>
+                                            {% if color.products %}
+                                                <div class="alert alert-warning">
+                                                    <i class="fas fa-exclamation-triangle"></i>
+                                                    <strong>Warning:</strong> This color is used by {{ color.products|length }} product(s).
+                                                    Deleting it may affect those products.
+                                                </div>
+                                            {% endif %}
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" 
+                                                    data-bs-dismiss="modal">Cancel</button>
+                                            <form action="{{ url_for('colors.delete', id=color.id) }}" method="POST" 
+                                                  style="display: inline-block;">
+                                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                <button type="submit" class="btn btn-danger">
+                                                    <i class="fas fa-trash"></i> Delete
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">No color variants found.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    $(document).ready(function() {
+        $('#colorsTable').DataTable({
+            "order": [[0, "desc"]],
+            "pageLength": 25,
+            "responsive": true,
+            "columnDefs": [
+                { "orderable": false, "targets": [1, 6] }, // Disable sorting on color swatch and actions columns
+                { "searchable": false, "targets": [1, 6] }  // Disable search on color swatch and actions columns
+            ]
+        });
+        
+        // Initialize tooltips
+        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+            return new bootstrap.Tooltip(tooltipTriggerEl);
+        });
+    });
+</script>
+{% endblock %}

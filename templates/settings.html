@@ -1,0 +1,451 @@
+{% extends "base.html" %}
+
+{% block page_title %}Settings{% endblock %}
+
+{% block content %}
+<div class="settings-module">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-cog"></i> Business Settings</h4>
+        <div>
+            <button class="btn btn-info me-2" onclick="openBackupModal()">
+                <i class="fas fa-upload"></i> Backup
+            </button>
+            <button class="btn btn-warning me-2" onclick="openRestoreModal()">
+                <i class="fas fa-download"></i> Restore
+            </button>
+            <button class="btn btn-success" onclick="saveSettings()" data-shortcut="Ctrl+S">
+                <i class="fas fa-save"></i> Save Settings
+            </button>
+        </div>
+    </div>
+
+    <!-- Settings Form -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-building"></i> Business Information</h5>
+                </div>
+                <div class="card-body">
+                    <form id="settings-form">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Business Name *</label>
+                                    <input type="text" class="form-control" id="business-name" required>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Phone</label>
+                                    <input type="text" class="form-control" id="business-phone">
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Email</label>
+                                    <input type="email" class="form-control" id="business-email">
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="mb-3">
+                                    <label class="form-label">Currency</label>
+                                    <select class="form-select" id="currency">
+                                        <option value="PKR">PKR - Pakistani Rupee</option>
+                                        <option value="USD">USD - US Dollar</option>
+                                        <option value="EUR">EUR - Euro</option>
+                                        <option value="GBP">GBP - British Pound</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label">Address</label>
+                            <textarea class="form-control" id="business-address" rows="3"></textarea>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-receipt"></i> Invoice Settings</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Tax Rate (%)</label>
+                                <input type="number" class="form-control" id="tax-rate" step="0.01" min="0" max="100">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Invoice Prefix</label>
+                                <input type="text" class="form-control" id="invoice-prefix">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Purchase Prefix</label>
+                                <input type="text" class="form-control" id="purchase-prefix">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Receipt Footer</label>
+                        <textarea class="form-control" id="receipt-footer" rows="2" placeholder="Footer text for thermal receipts" readonly></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-eye"></i> Preview</h5>
+                </div>
+                <div class="card-body">
+                    <div class="receipt-preview">
+                        <div class="text-center">
+                            <h6 id="preview-business-name">AHAD AUTOZ</h6>
+                            <p class="small mb-1" id="preview-address">Business Address</p>
+                            <p class="small mb-1" id="preview-phone">Phone Number</p>
+                            <p class="small mb-2" id="preview-email">Email Address</p>
+                        </div>
+                        <hr>
+                        <div class="small">
+                            <div class="d-flex justify-content-between">
+                                <span>Invoice:</span>
+                                <span id="preview-invoice-prefix">INV000001</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>Date:</span>
+                                <span id="preview-date"></span>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="small">
+                            <div class="d-flex justify-content-between">
+                                <span>Sample Item</span>
+                                <span>PKR 100.00</span>
+                            </div>
+                            <div class="d-flex justify-content-between">
+                                <span>Tax (<span id="preview-tax-rate">0</span>%):</span>
+                                <span>PKR 0.00</span>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="small">
+                            <div class="d-flex justify-content-between fw-bold">
+                                <span>Total:</span>
+                                <span>PKR 100.00</span>
+                            </div>
+                        </div>
+                        <hr>
+                        <div class="text-center small" id="preview-footer">
+                            SDH-SOFTWARE HOUSE: Contact Us :0345-3853040 Mr.Faraz Ali Tunio
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card mt-3">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle"></i> System Information</h5>
+                </div>
+                <div class="card-body">
+                    <div class="info-item">
+                        <strong>Version:</strong> 1.0.0
+                    </div>
+                    <div class="info-item">
+                        <strong>Developer:</strong> SDH-SOFTWARE
+                    </div>
+                    <div class="info-item">
+                        <strong>Contact:</strong> Faraz Ali Tunio
+                    </div>
+                    <div class="info-item">
+                        <strong>Phone:</strong> 0345-3853040
+                    </div>
+                    <div class="info-item">
+                        <strong>Last Backup:</strong> <span id="last-backup">Never</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Restore Database Modal -->
+<div class="modal fade" id="restoreDatabaseModal" tabindex="-1" role="dialog" aria-labelledby="restoreDatabaseModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="restoreDatabaseModalLabel">Restore Database</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p>Select a backup SQL file to restore the database. This will overwrite the current database with the selected backup.</p>
+                <div class="mb-3">
+                    <label for="backupFileInput" class="form-label">Select Backup File:</label>
+                    <input type="file" class="form-control" id="backupFileInput" accept=".sql" required>
+                    <div class="form-text">Only .sql files are allowed</div>
+                </div>
+                <div id="fileInfo" class="mt-2" style="display: none;">
+                    <small class="text-muted">Selected file: <span id="selectedFileName"></span></small>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" id="confirmRestoreBtn" disabled>Restore Database</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function loadSettings() {
+    showLoading();
+    fetch('/settings/api/settings')
+        .then(response => response.json())
+        .then(settings => {
+            document.getElementById('business-name').value = settings.business_name;
+            document.getElementById('business-phone').value = settings.phone;
+            document.getElementById('business-email').value = settings.email;
+            document.getElementById('business-address').value = settings.address;
+            document.getElementById('currency').value = settings.currency;
+            document.getElementById('tax-rate').value = settings.tax_rate;
+            document.getElementById('invoice-prefix').value = settings.invoice_prefix;
+            document.getElementById('purchase-prefix').value = settings.purchase_prefix;
+            document.getElementById('receipt-footer').value = settings.receipt_footer;
+            
+            updatePreview();
+            hideLoading();
+        })
+        .catch(error => {
+            console.error('Error loading settings:', error);
+            showToast('Error loading settings', 'error');
+            hideLoading();
+        });
+}
+
+
+
+function updatePreview() {
+    // Update preview elements
+    document.getElementById('preview-business-name').textContent = 
+        document.getElementById('business-name').value || 'AHAD AUTOZ';
+    document.getElementById('preview-address').textContent = 
+        document.getElementById('business-address').value || 'Business Address';
+    document.getElementById('preview-phone').textContent = 
+        document.getElementById('business-phone').value || 'Phone Number';
+    document.getElementById('preview-email').textContent = 
+        document.getElementById('business-email').value || 'Email Address';
+    document.getElementById('preview-invoice-prefix').textContent = 
+        (document.getElementById('invoice-prefix').value || 'INV') + '000001';
+    document.getElementById('preview-tax-rate').textContent = 
+        document.getElementById('tax-rate').value || '0';
+    document.getElementById('preview-footer').textContent = 
+        document.getElementById('receipt-footer').value || 'SDH-SOFTWARE HOUSE: Contact Us :0345-3853040 Mr.Faraz Ali Tunio';
+    document.getElementById('preview-date').textContent = 
+        new Date().toLocaleDateString();
+}
+
+
+// Load settings on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadSettings();
+    
+    // Update preview when form fields change
+    const formFields = ['business-name', 'business-address', 'business-phone', 'business-email', 
+                       'invoice-prefix', 'tax-rate', 'receipt-footer'];
+    
+    formFields.forEach(fieldId => {
+        document.getElementById(fieldId).addEventListener('input', updatePreview);
+    });
+});
+
+function saveSettings() {
+    showLoading();
+    const settings = {
+        business_name: document.getElementById('business-name').value,
+        phone: document.getElementById('business-phone').value,
+        email: document.getElementById('business-email').value,
+        address: document.getElementById('business-address').value,
+        currency: document.getElementById('currency').value,
+        tax_rate: parseFloat(document.getElementById('tax-rate').value),
+        invoice_prefix: document.getElementById('invoice-prefix').value,
+        purchase_prefix: document.getElementById('purchase-prefix').value,
+        receipt_footer: document.getElementById('receipt-footer').value,
+    };
+
+    fetch('/settings/api/save-settings', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
+        },
+        body: JSON.stringify(settings)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            showToast('Settings saved successfully!', 'success');
+        } else {
+            showToast('Error saving settings: ' + data.message, 'error');
+        }
+        hideLoading();
+    })
+    .catch(error => {
+        console.error('Error saving settings:', error);
+        showToast('Error saving settings: Server error', 'error');
+        hideLoading();
+    });
+}
+
+function openBackupModal() {
+    if (confirm("Are you sure you want to backup the database? This will create a copy of your current data.")) {
+        showLoading("Backing up database...");
+        fetch('/settings/api/backup-database', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': document.querySelector('input[name="csrf_token"]').value
+            },
+            body: JSON.stringify({})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success && data.filename) {
+                showToast('Database backup successful! Downloading...', 'success');
+                document.getElementById('last-backup').textContent = new Date().toLocaleString();
+                
+                // Trigger file download
+                const downloadLink = document.createElement('a');
+                downloadLink.href = `/settings/api/download-backup/${data.filename}`;
+                downloadLink.download = data.filename;
+                document.body.appendChild(downloadLink);
+                downloadLink.click();
+                document.body.removeChild(downloadLink);
+
+            } else {
+                showToast('Error backing up database: ' + (data.message || 'Unknown error'), 'error');
+            }
+            hideLoading();
+        })
+        .catch(error => {
+            console.error('Error during backup:', error);
+            showToast('Error backing up database: Server error', 'error');
+            hideLoading();
+        });
+    }
+}
+
+function openRestoreModal() {
+    const modal = new bootstrap.Modal(document.getElementById('restoreDatabaseModal'));
+    modal.show();
+
+    // Reset file input and button state
+    document.getElementById('backupFileInput').value = '';
+    document.getElementById('confirmRestoreBtn').disabled = true;
+    document.getElementById('fileInfo').style.display = 'none';
+
+    // Add event listener for file selection
+    document.getElementById('backupFileInput').addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        const confirmBtn = document.getElementById('confirmRestoreBtn');
+
+        if (file && file.name.endsWith('.sql')) {
+            document.getElementById('selectedFileName').textContent = file.name;
+            document.getElementById('fileInfo').style.display = 'block';
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Restore Database';
+        } else {
+            document.getElementById('fileInfo').style.display = 'none';
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Select Valid SQL File';
+            if (file && !file.name.endsWith('.sql')) {
+                showToast('Please select a valid .sql file', 'warning');
+            }
+        }
+    });
+}
+
+document.getElementById('confirmRestoreBtn').addEventListener('click', function() {
+    const fileInput = document.getElementById('backupFileInput');
+    const file = fileInput.files[0];
+
+    if (!file) {
+        showToast('Please select a backup file.', 'warning');
+        return;
+    }
+
+    if (!file.name.endsWith('.sql')) {
+        showToast('Please select a valid .sql file.', 'warning');
+        return;
+    }
+
+    // Close modal
+    bootstrap.Modal.getInstance(document.getElementById('restoreDatabaseModal')).hide();
+
+    // Read file content and send to server
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const sqlContent = e.target.result;
+
+        showLoading('Restoring Database...');
+
+        // Get CSRF token
+        const csrfToken = document.querySelector('input[name="csrf_token"]');
+        if (!csrfToken) {
+            console.error('CSRF token not found');
+            showToast('CSRF token not found', 'error');
+            hideLoading();
+            return;
+        }
+
+        fetch('/settings/api/restore-database', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken.value
+            },
+            body: JSON.stringify({
+                sql_content: sqlContent,
+                filename: file.name
+            })
+        })
+        .then(response => response.json())
+        .then(data => {
+            hideLoading();
+            if (data.success) {
+                showToast(data.message, 'success');
+            } else {
+                showToast(data.message || 'Database restore failed.', 'error');
+            }
+        })
+        .catch(error => {
+            hideLoading();
+            console.error('Error during database restore:', error);
+            showToast('An error occurred during database restore.', 'error');
+        });
+    };
+
+    reader.onerror = function() {
+        showToast('Error reading file.', 'error');
+    };
+
+    reader.readAsText(file);
+});
+</script>{% endblock %}

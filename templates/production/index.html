@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block title %}Production Dashboard - AHAD POS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Production Dashboard</h1>
+        <a href="{{ url_for('production.new_production_simple') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> New Production
+        </a>
+    </div>
+
+    <!-- Low Stock Products -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">Low Stock Products</h6>
+        </div>
+        <div class="card-body">
+            {% if low_stock_products %}
+            <div class="table-responsive">
+                <table class="table table-bordered" id="lowStockTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Product</th>
+                            <th>SKU</th>
+                            <th>Current Stock</th>
+                            <th>Min. Stock Level</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for product in low_stock_products %}
+                        <tr>
+                            <td>{{ product.name }}</td>
+                            <td>{{ product.sku }}</td>
+                            <td class="{% if product.stock_quantity <= product.min_stock_level %}text-danger font-weight-bold{% endif %}">
+                                {{ product.stock_quantity }} {{ product.unit }}
+                            </td>
+                            <td>{{ product.min_stock_level }} {{ product.unit }}</td>
+                            <td>
+                                <a href="{{ url_for('production.new_production_simple', product_id=product.id) }}" 
+                                   class="btn btn-sm btn-primary">
+                                    <i class="fas fa-industry"></i> Produce
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-success">
+                No products are currently below their minimum stock levels.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Recent Productions -->
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">Recent Productions</h6>
+        </div>
+        <div class="card-body">
+            {% if recent_productions %}
+            <div class="table-responsive">
+                <table class="table table-bordered" id="recentProductionsTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Product</th>
+                            <th>Quantity</th>
+                            <th>Status</th>
+                            <th>Notes</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for prod in recent_productions %}
+                        <tr>
+                            <td>{{ prod.production_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>{{ prod.product.name }}</td>
+                            <td>{{ prod.batch_size }} {{ prod.product.unit }}</td>
+                            <td>
+                                <span class="badge {% if prod.status == 'completed' %}badge-success{% else %}badge-warning{% endif %}">
+                                    {{ prod.status|title }}
+                                </span>
+                            </td>
+                            <td>{{ prod.notes|default('', true) }}</td>
+                            <td>
+                                <a href="{{ url_for('production.view_production', production_id=prod.id) }}" class="btn btn-sm btn-secondary">
+                                    <i class="fas fa-eye"></i> View
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="alert alert-info">
+                No production records found.
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    $(document).ready(function() {
+        // Initialize DataTables
+        $('#lowStockTable').DataTable({
+            "order": [[2, "asc"]],
+            "pageLength": 5
+        });
+        
+        $('#recentProductionsTable').DataTable({
+            "order": [[0, "desc"]],
+            "pageLength": 5
+        });
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "colors/base.html" %}
+
+{% block page_title %}{{ color.name }} - Details{% endblock %}
+{% block content_title %}{{ color.name }}{% endblock %}
+
+{% block header_actions %}
+    <a href="{{ url_for('colors.edit', id=color.id) }}" class="btn btn-warning me-2">
+        <i class="fas fa-edit me-1"></i> Edit
+    </a>
+{% endblock %}
+
+{% block colors_content %}
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Color Details</h6>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-4 text-center">
+                        <div class="color-preview-large mx-auto" 
+                             style="width: 120px; height: 120px; border: 1px solid #ddd; border-radius: 8px; 
+                                    background-color: {{ color.color_code }}; margin-bottom: 1rem;">
+                        </div>
+                        <div class="mt-2">
+                            <span class="badge bg-{{ 'success' if color.is_active else 'secondary' }}">
+                                {{ 'Active' if color.is_active else 'Inactive' }}
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <table class="table table-sm">
+                            <tr>
+                                <th style="width: 30%;">Name:</th>
+                                <td>{{ color.name }}</td>
+                            </tr>
+                            <tr>
+                                <th>Color Code:</th>
+                                <td>
+                                    <div class="d-flex align-items-center">
+                                        <div class="color-swatch me-2" 
+                                             style="background-color: {{ color.color_code }}; width: 20px; height: 20px; 
+                                                     border: 1px solid #ddd; border-radius: 3px;"></div>
+                                        {{ color.color_code }}
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>Created:</th>
+                                <td>{{ color.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            <tr>
+                                <th>Last Updated:</th>
+                                <td>{{ color.updated_at.strftime('%Y-%m-%d %H:%M') if color.updated_at else 'N/A' }}</td>
+                            </tr>
+                        </table>
+                    </div>
+                </div>
+                
+                {% if color.description %}
+                <div class="mb-3">
+                    <h6 class="font-weight-bold">Description</h6>
+                    <p class="text-muted">{{ color.description }}</p>
+                </div>
+                {% endif %}
+                
+                <div class="mt-4">
+                    <a href="{{ url_for('colors.edit', id=color.id) }}" class="btn btn-primary">
+                        <i class="fas fa-edit me-1"></i> Edit Color
+                    </a>
+                    <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteModal">
+                        <i class="fas fa-trash-alt me-1"></i> Delete
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-6">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Products with this Color</h6>
+            </div>
+            <div class="card-body">
+                {% if color.products %}
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>SKU</th>
+                                    <th>Price</th>
+                                    <th>Stock</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for product in color.products %}
+                                <tr>
+                                    <td>
+                                        {{ product.name }}
+                                    </td>
+                                    <td>{{ product.sku }}</td>
+                                    <td>₹{{ "%.2f"|format(product.selling_price) }}</td>
+                                    <td>
+                                        <span class="badge bg-{{ 'success' if product.in_stock > 0 else 'danger' }}">
+                                            {{ "%.2f"|format(product.in_stock) }} {{ product.unit }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <div class="text-center py-4">
+                        <i class="fas fa-palette fa-3x text-gray-300 mb-3"></i>
+                        <p class="text-muted">No products are using this color yet.</p>
+                        <a href="{{ url_for('products.new') }}" class="btn btn-primary">
+                            <i class="fas fa-plus me-1"></i> Create Product
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteModalLabel">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>You are about to delete the color:</p>
+                <div class="d-flex align-items-center mb-3">
+                    <div class="color-swatch me-3" 
+                         style="background-color: {{ color.color_code }}; width: 30px; height: 30px; 
+                                 border: 1px solid #ddd; border-radius: 4px;"></div>
+                    <div>
+                        <h5 class="mb-0">{{ color.name }}</h5>
+                        <small class="text-muted">{{ color.color_code }}</small>
+                    </div>
+                </div>
+                {% if color.products %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        This color is used by {{ color.products|length }} product(s) and cannot be deleted.
+                    </div>
+                {% else %}
+                    <p class="text-danger"><strong>Warning:</strong> This action cannot be undone.</p>
+                {% endif %}
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i> Cancel
+                </button>
+                {% if not color.products %}
+                <form action="{{ url_for('colors.delete', id=color.id) }}" method="POST" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash-alt me-1"></i> Delete
+                    </button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    // Add any specific JavaScript for the view page here
+</script>
+{% endblock %}

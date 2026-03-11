@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Invoice - {{ purchase.invoice_number }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: white;
+        }
+        .invoice-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .company-name {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .company-info {
+            font-size: 14px;
+            color: #666;
+        }
+        .invoice-details {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+        .invoice-info, .supplier-info {
+            flex: 1;
+        }
+        .invoice-info h3, .supplier-info h3 {
+            margin-top: 0;
+            color: #333;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+        .items-table th, .items-table td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        .items-table th {
+            background-color: #f8f9fa;
+            font-weight: bold;
+        }
+        .items-table .text-right {
+            text-align: right;
+        }
+        .totals {
+            float: right;
+            width: 300px;
+            margin-bottom: 30px;
+        }
+        .totals table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .totals td {
+            padding: 8px 12px;
+            border-bottom: 1px solid #ddd;
+        }
+        .totals .total-row {
+            font-weight: bold;
+            font-size: 16px;
+            border-top: 2px solid #333;
+        }
+        .footer {
+            clear: both;
+            text-align: center;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+            margin-top: 30px;
+            color: #666;
+            font-size: 12px;
+        }
+        .payment-status {
+            text-align: center;
+            margin: 20px 0;
+        }
+        .status-badge {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+        .status-paid { background-color: #d4edda; color: #155724; }
+        .status-partial { background-color: #fff3cd; color: #856404; }
+        .status-pending { background-color: #f8d7da; color: #721c24; }
+        
+        @media print {
+            body { margin: 0; padding: 0; }
+            .invoice-container { box-shadow: none; margin: 0; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-container">
+        <div class="header">
+            <div class="company-name">MUGHAL PAINTS</div>
+            <div class="company-info">
+                GET BEST COLOR FOR YOUR HOME<br>
+                Phone: 0336 3125317 | AFTAB AHMED MUGHAL
+            </div>
+        </div>
+
+        <div class="invoice-details">
+            <div class="invoice-info">
+                <h3>Purchase Details</h3>
+                <p><strong>Invoice #:</strong> {{ purchase.invoice_number }}</p>
+                <p><strong>Date:</strong> {{ purchase.purchase_date.strftime('%d/%m/%Y %H:%M') }}</p>
+                <p><strong>Purchaser:</strong> {{ purchase.user.username }}</p>
+            </div>
+            <div class="supplier-info">
+                <h3>Supplier Information</h3>
+                {% if purchase.supplier %}
+                <p><strong>Name:</strong> {{ purchase.supplier.name }}</p>
+                <p><strong>Phone:</strong> {{ purchase.supplier.phone or 'N/A' }}</p>
+                <p><strong>Email:</strong> {{ purchase.supplier.email or 'N/A' }}</p>
+                {% else %}
+                <p><strong>Supplier:</strong> Unknown Supplier</p>
+                {% endif %}
+            </div>
+        </div>
+
+        <table class="items-table">
+            <thead>
+                <tr>
+                    <th width="5%">#</th>
+                    <th width="32%">Product</th>
+                    <th width="8%">Qty</th>
+                    <th width="12%">Unit Cost</th>
+                    <th width="10%">Disc %</th>
+                    <th width="13%">Disc Amt</th>
+                    <th width="12%">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in purchase.purchase_items %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>
+                        {% if item.product %}
+                            <strong>{{ item.product.name }}</strong><br>
+                            <small>SKU: {{ item.product.sku }}</small>
+                        {% elif item.raw_material %}
+                            <strong>{{ item.raw_material.name }}</strong><br>
+                            <small>SKU: {{ item.raw_material.sku }}</small>
+                        {% endif %}
+                    </td>
+                    <td class="text-right">{{ item.quantity }} {% if item.product %}{{ item.product.unit }}{% elif item.raw_material %}{{ item.raw_material.unit }}{% endif %}</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(item.unit_cost or 0) }}</td>
+                    <td class="text-right">{{ "{:,.2f}".format(item.discount_percent or 0) }}</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(item.discount_amount or 0) }}</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(item.total_cost or 0) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <div class="totals">
+            <table>
+                <tr>
+                    <td>Subtotal:</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(purchase.subtotal or 0) }}</td>
+                </tr>
+                <tr>
+                    <td>Discount:</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(purchase.discount_amount or 0) }}</td>
+                </tr>
+                <tr>
+                    <td>Tax:</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(purchase.tax_amount or 0) }}</td>
+                </tr>
+                <tr class="total-row">
+                    <td>Total Amount:</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(purchase.total_amount or 0) }}</td>
+                </tr>
+                <tr>
+                    <td>Paid Amount:</td>
+                    <td class="text-right">PKR {{ "{:,.2f}".format(purchase.paid_amount or 0) }}</td>
+                </tr>
+                <tr>
+                    <td><strong>Balance Due:</strong></td>
+                    <td class="text-right"><strong>PKR {{ "{:,.2f}".format((purchase.total_amount or 0) - (purchase.paid_amount or 0)) }}</strong></td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="payment-status">
+            <span class="status-badge status-{{ purchase.payment_status }}">
+                Payment Status: {{ purchase.payment_status.title() }}
+            </span>
+        </div>
+
+        {% if purchase.notes %}
+        <div style="clear: both; margin: 20px 0;">
+            <strong>Notes:</strong> {{ purchase.notes }}
+        </div>
+        {% endif %}
+
+        <div class="footer">
+            <p>Thank you for your business!</p>
+            <p>SDH-SOFTWARE : Faraz Ali Tunio Contact 0345-3853040</p>
+            <p>This is a computer generated invoice.</p>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            window.print();
+        }
+    </script>
+</body>
+</html> 

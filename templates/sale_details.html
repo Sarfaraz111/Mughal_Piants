@@ -1,0 +1,260 @@
+
+{% extends "base.html" %}
+
+{% block title %}Sale Details - {{ sale.invoice_number }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0">Sale Details - {{ sale.invoice_number }}</h4>
+                    <div>
+                        <a href="{{ url_for('sales.index') }}" class="btn btn-secondary">
+                            <i class="fas fa-arrow-left"></i> Back to Sales
+                        </a>
+                        <button type="button" class="btn btn-primary" onclick="printInvoice()">
+                            <i class="fas fa-print"></i> Print
+                        </button>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <!-- Sale Information -->
+                    <div class="row mb-4">
+                        <div class="col-md-6">
+                            <h6>Customer Information</h6>
+                            <p><strong>Name:</strong> {{ sale.customer.name if sale.customer else 'Walk-in Customer' }}</p>
+                            {% if sale.customer %}
+                            <p><strong>Phone:</strong> {{ sale.customer.phone or 'N/A' }}</p>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6">
+                            <h6>Sale Information</h6>
+                            <p><strong>Date:</strong> {{ sale.sale_date.strftime('%d/%m/%Y %I:%M %p') }}</p>
+                            <p><strong>Status:</strong> 
+                                <span class="badge bg-{{ 'success' if sale.payment_status == 'paid' else 'warning' if sale.payment_status == 'partial' else 'danger' }}">
+                                    {{ sale.payment_status.title() }}
+                                </span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Items Table -->
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>Product</th>
+                                    <th>SKU</th>
+                                    <th>Quantity</th>
+                                    <th>Unit Price</th>
+                                    <th>Total</th>
+                                    <th>Profit</th>
+                                    {% if is_today %}
+                                    <th>Actions</th>
+                                    {% else %}
+                                    <th>Return</th>
+                                    {% endif %}
+                                </tr>
+                            </thead>
+                            <tbody id="itemsTableBody">
+                                {% for item in items %}
+                                <tr data-item-id="{{ item.id }}">
+                                    <td>{{ item.product_name }}</td>
+                                    <td>{{ item.product_sku }}</td>
+                                    <td class="item-quantity">{{ item.quantity }}</td>
+                                    <td class="item-price">{{ item.unit_price_formatted }}</td>
+                                    <td class="item-total">{{ item.total_price_formatted }}</td>
+                                    <td class="text-success">{{ item.profit_formatted }}</td>
+                                    <td>
+                                        {% if is_today %}
+                                        <button class="btn btn-sm btn-warning me-1" onclick="editItem('{{ item.id }}')">
+                                            <i class="fas fa-edit"></i> Edit
+                                        </button>
+                                        {% endif %}
+                                        <button class="btn btn-sm btn-danger" onclick="returnItem('{{ item.id }}')">
+                                            <i class="fas fa-undo"></i> Return
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Totals -->
+                    <div class="row">
+                        <div class="col-md-6 offset-md-6">
+                            <table class="table table-borderless">
+                                <tr>
+                                    <td><strong>Subtotal:</strong></td>
+                                    <td class="text-end" id="subtotalDisplay">{{ "PKR {:,.2f}".format(sale.subtotal or 0) }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Discount:</strong></td>
+                                    <td class="text-end">{{ "PKR {:,.2f}".format(sale.discount_amount or 0) }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Total Amount:</strong></td>
+                                    <td class="text-end"><strong id="totalDisplay">{{ "PKR {:,.2f}".format(sale.total_amount or 0) }}</strong></td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Paid Amount:</strong></td>
+                                    <td class="text-end">{{ "PKR {:,.2f}".format(sale.paid_amount or 0) }}</td>
+                                </tr>
+                                <tr class="{{ 'text-danger' if (sale.total_amount or 0) - (sale.paid_amount or 0) > 0 else 'text-success' }}">
+                                    <td><strong>Remaining Due:</strong></td>
+                                    <td class="text-end"><strong>{{ "PKR {:,.2f}".format((sale.total_amount or 0) - (sale.paid_amount or 0)) }}</strong></td>
+                                </tr>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Edit Item Modal -->
+<div class="modal fade" id="editItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edit Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editItemForm">
+                    <input type="hidden" id="editItemId">
+                    <div class="mb-3">
+                        <label class="form-label">Quantity</label>
+                        <input type="number" class="form-control" id="editQuantity" min="1" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Unit Price</label>
+                        <input type="number" class="form-control" id="editUnitPrice" step="0.01" min="0" required>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveItemEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Return Item Modal -->
+<div class="modal fade" id="returnItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Return Item</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="returnItemForm">
+                    <input type="hidden" id="returnItemId">
+                    <div class="mb-3">
+                        <label class="form-label">Return Quantity</label>
+                        <input type="number" class="form-control" id="returnQuantity" min="1" required>
+                        <small class="form-text text-muted">Available: <span id="maxReturnQty"></span></small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Reason for Return</label>
+                        <textarea class="form-control" id="returnReason" rows="3" required></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="processReturn()">Process Return</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function editItem(itemId) {
+    const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+    const quantity = parseInt(row.querySelector('.item-quantity').textContent);
+    const price = parseFloat(row.querySelector('.item-price').textContent.replace('PKR ', '').replace(',', ''));
+    
+    document.getElementById('editItemId').value = itemId;
+    document.getElementById('editQuantity').value = quantity;
+    document.getElementById('editUnitPrice').value = price;
+    
+    new bootstrap.Modal(document.getElementById('editItemModal')).show();
+}
+
+function saveItemEdit() {
+    const itemId = document.getElementById('editItemId').value;
+    const quantity = document.getElementById('editQuantity').value;
+    const unitPrice = document.getElementById('editUnitPrice').value;
+    
+    fetch(`/sales/api/sale-item/${itemId}/edit`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            quantity: parseInt(quantity),
+            unit_price: parseFloat(unitPrice)
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            bootstrap.Modal.getInstance(document.getElementById('editItemModal')).hide();
+            location.reload();
+        }
+    });
+}
+
+function returnItem(itemId) {
+    const row = document.querySelector(`tr[data-item-id="${itemId}"]`);
+    const quantity = parseInt(row.querySelector('.item-quantity').textContent);
+    
+    document.getElementById('returnItemId').value = itemId;
+    document.getElementById('returnQuantity').max = quantity;
+    document.getElementById('maxReturnQty').textContent = quantity;
+    document.getElementById('returnQuantity').value = quantity;
+    document.getElementById('returnReason').value = '';
+    
+    new bootstrap.Modal(document.getElementById('returnItemModal')).show();
+}
+
+function processReturn() {
+    const itemId = document.getElementById('returnItemId').value;
+    const quantity = document.getElementById('returnQuantity').value;
+    const reason = document.getElementById('returnReason').value;
+    
+    fetch(`/sales/api/sale-item/${itemId}/return`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            quantity: parseInt(quantity),
+            reason: reason
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.error) {
+            alert('Error: ' + data.error);
+        } else {
+            bootstrap.Modal.getInstance(document.getElementById('returnItemModal')).hide();
+            location.reload();
+        }
+    });
+}
+
+function printInvoice() {
+    window.open(`/sales/print/{{ sale.id }}`, '_blank');
+}
+</script>
+{% endblock %}

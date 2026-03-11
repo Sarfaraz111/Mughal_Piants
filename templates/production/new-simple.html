@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>New Production - MUGHAL PAINTS</title>
+    <script src="{{ url_for('static', filename='lib/jquery-3.6.0.min.js') }}"></script>
+    <link href="{{ url_for('static', filename='lib/bootstrap.min.css') }}" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='lib/all.min.css') }}">
+</head>
+<body>
+    <div class="container mt-4">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <h1>New Production</h1>
+            <a href="{{ url_for('production.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> Back to Production
+            </a>
+        </div>
+        
+        <!-- Flash Messages -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ 'danger' if category == 'error' else category }} alert-dismissible fade show" role="alert">
+                        {{ message }}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+        
+        <form method="POST">
+            {% if csrf_token %}
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            {% endif %}
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label class="form-label">Select Product</label>
+                        <select class="form-control" id="productSelect" name="product_id">
+                            <option value="0">Select a product...</option>
+                            {% for product in products %}
+                            <option value="{{ product.id }}">{{ product.name }} ({{ product.sku }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label class="form-label">Select Formula</label>
+                        <select class="form-control" id="formulaSelect" name="formula_id">
+                            <option value="0">Select a formula...</option>
+                            {% for formula in formulas %}
+                            <option value="{{ formula.id }}">{{ formula.name }} (v{{ formula.version }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Batch Size</label>
+                        <input type="number" class="form-control" id="batchSize" name="batch_size" step="0.001" placeholder="0.000">
+                        <div class="form-text" id="maxBatchInfo" style="display: none;">
+                            <span class="text-success">Maximum possible: <strong id="maxBatchSize">0</strong> units</span>
+                        </div>
+                        <div class="invalid-feedback" id="batchSizeError" style="display: none;">
+                            Batch size exceeds available raw materials
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Formula Cost</label>
+                        <input type="text" class="form-control" id="formulaCost" readonly placeholder="0.00">
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Total Cost</label>
+                        <input type="text" class="form-control" id="totalCost" readonly placeholder="0.00">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Notes (Optional)</label>
+                <textarea class="form-control" name="notes" rows="2" placeholder="Optional production notes..."></textarea>
+            </div>
+            
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                    <i class="fas fa-plus"></i> Create Production
+                </button>
+                <a href="{{ url_for('production.index') }}" class="btn btn-secondary">
+                    <i class="fas fa-times"></i> Cancel
+                </a>
+            </div>
+        </form>
+        
+        <!-- Formula Info -->
+        <div class="card mt-4" id="formulaInfo" style="display: none;">
+            <div class="card-header">
+                <h5>Formula Information</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Name:</strong> <span id="formulaName">-</span></p>
+                <p><strong>Cost:</strong> PKR <span id="formulaBaseCost">0.00</span></p>
+                <p><strong>Materials:</strong> <span id="materialCount">0</span></p>
+            </div>
+        </div>
+        
+        <!-- Raw Materials -->
+        <div class="card mt-4" id="materialsCard" style="display: none;">
+            <div class="card-header">
+                <h5>Raw Materials</h5>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Material</th>
+                                <th>Required</th>
+                                <th>Available</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="materialsTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let formulaData = null;
+        let maxBatchSize = 0;
+        
+        $(document).ready(function() {
+            // Pre-select product if provided
+            {% if selected_product_id %}
+                $('#productSelect').val('{{ selected_product_id }}');
+                // Trigger change event to load formulas for this product
+                $('#productSelect').trigger('change');
+            {% endif %}
+            
+            // Formula selection
+            $('#formulaSelect').change(function() {
+                const formulaId = $(this).val();
+                
+                if (formulaId && formulaId != '0') {
+                    loadFormula(formulaId);
+                } else {
+                    resetFormula();
+                }
+            });
+            
+            // Batch size change
+            $('#batchSize').on('input', function() {
+                calculateTotal();
+                validateBatchSize();
+                validateForm();
+            });
+            
+            // Product selection change
+            $('#productSelect').change(function() {
+                validateForm();
+            });
+            
+            validateForm(); // Initial validation
+        });
+        
+        function loadFormula(formulaId) {
+            $.ajax({
+                url: '/production/get_formula_items/' + formulaId,
+                method: 'GET',
+                success: function(response) {
+                    console.log('Formula response:', response);
+                    
+                    if (response.success) {
+                        formulaData = response;
+                        maxBatchSize = response.max_batch_size || 0;
+                        displayFormula();
+                        displayMaterials();
+                        showMaxBatchSize();
+                        calculateTotal();
+                        validateBatchSize();
+                        validateForm();
+                    } else {
+                        console.error('Error loading formula:', response.error);
+                        showAlert('Error loading formula: ' + response.error, 'danger');
+                    }
+                },
+                error: function(xhr, status, error) {
+                    console.error('AJAX Error:', status, error, xhr.responseText);
+                    showAlert('Error loading formula details', 'danger');
+                }
+            });
+        }
+        
+        function displayFormula() {
+            if (!formulaData) return;
+            
+            $('#formulaName').text(formulaData.formula.name);
+            $('#formulaBaseCost').text(formulaData.formula.total_cost.toFixed(2));
+            $('#materialCount').text(formulaData.items.length);
+            $('#formulaCost').val(formulaData.formula.total_cost.toFixed(2));
+            
+            $('#formulaInfo').show();
+        }
+        
+        function displayMaterials() {
+            if (!formulaData) return;
+            
+            const tbody = $('#materialsTableBody');
+            tbody.empty();
+            
+            const batchSize = parseFloat($('#batchSize').val()) || 1;
+            
+            formulaData.items.forEach(function(item) {
+                const required = item.quantity * batchSize;
+                const available = item.current_stock;
+                const status = available >= required ? 'Available' : 'Insufficient';
+                const statusClass = available >= required ? 'success' : 'danger';
+                
+                const row = `
+                    <tr>
+                        <td>${item.raw_material_name}</td>
+                        <td>${required.toFixed(3)} ${item.unit}</td>
+                        <td>${available.toFixed(3)} ${item.unit}</td>
+                        <td><span class="badge bg-${statusClass}">${status}</span></td>
+                    </tr>
+                `;
+                tbody.append(row);
+            });
+            
+            $('#materialsCard').show();
+        }
+        
+        function calculateTotal() {
+            if (!formulaData) return;
+            
+            const batchSize = parseFloat($('#batchSize').val()) || 0;
+            const total = formulaData.formula.total_cost * batchSize;
+            $('#totalCost').val(total.toFixed(2));
+            
+            displayMaterials(); // Update materials table
+            validateForm(); // Update form validation
+        }
+        
+        function showMaxBatchSize() {
+            if (maxBatchSize > 0) {
+                $('#maxBatchSize').text(maxBatchSize.toFixed(3));
+                $('#maxBatchInfo').show();
+            } else {
+                $('#maxBatchInfo').hide();
+            }
+        }
+        
+        function validateBatchSize() {
+            const batchSize = parseFloat($('#batchSize').val()) || 0;
+            const batchInput = $('#batchSize');
+            
+            if (maxBatchSize > 0 && batchSize > maxBatchSize) {
+                batchInput.addClass('is-invalid');
+                $('#batchSizeError').show();
+                return false;
+            } else {
+                batchInput.removeClass('is-invalid');
+                $('#batchSizeError').hide();
+                return true;
+            }
+        }
+        
+        function validateForm() {
+            const productSelected = $('#productSelect').val() && $('#productSelect').val() != '0';
+            const formulaSelected = $('#formulaSelect').val() && $('#formulaSelect').val() != '0';
+            const batchSizeValid = parseFloat($('#batchSize').val()) > 0;
+            const batchSizeWithinLimit = validateBatchSize();
+            
+            const canSubmit = productSelected && formulaSelected && batchSizeValid && batchSizeWithinLimit;
+            $('#submitBtn').prop('disabled', !canSubmit);
+        }
+        
+        function resetFormula() {
+            formulaData = null;
+            maxBatchSize = 0;
+            $('#formulaInfo').hide();
+            $('#materialsCard').hide();
+            $('#maxBatchInfo').hide();
+            $('#batchSize').removeClass('is-invalid');
+            $('#batchSizeError').hide();
+            $('#formulaCost').val('');
+            $('#totalCost').val('');
+            validateForm();
+        }
+        
+        function showAlert(message, type) {
+            const alertClass = type === 'danger' ? 'alert-danger' : 
+                              type === 'success' ? 'alert-success' : 
+                              type === 'info' ? 'alert-info' : 'alert-warning';
+            
+            const alert = `
+                <div class="alert ${alertClass} alert-dismissible fade show" role="alert">
+                    ${message}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            `;
+            $('.container').prepend(alert);
+            
+            // Auto-hide after 4 seconds
+            setTimeout(function() {
+                $('.alert').fadeOut();
+            }, 4000);
+        }
+    </script>
+</body>
+</html>

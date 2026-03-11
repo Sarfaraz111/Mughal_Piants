@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+
+{% block title %}Formulas - AHAD POS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3 mb-0 text-gray-800">Formulas</h1>
+        <a href="{{ url_for('formulas.new_formula') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> New Formula
+        </a>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">All Formulas</h6>
+            <div class="input-group" style="width: 300px;">
+                <input type="text" id="searchInput" class="form-control" placeholder="Search formulas...">
+                <div class="input-group-append">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            {% if formulas %}
+            <div class="table-responsive">
+                <table class="table table-bordered" id="formulasTable" width="100%" cellspacing="0">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Color</th>
+                            <th>Items</th>
+                            <th>Total Cost</th>
+                            <th>Last Updated</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for formula, total_cost in formulas %}
+                        <tr>
+                            <td>{{ formula.name }}</td>
+                            <td>
+                                {% if formula.color_variant %}
+                                <span class="color-preview" 
+                                      style="display: inline-block; width: 15px; height: 15px; 
+                                             background-color: {{ formula.color_variant.color_code_manual or '#cccccc' }}; 
+                                             border: 1px solid #ddd; vertical-align: middle; margin-right: 5px;"></span>
+                                {{ formula.color_variant.name }}
+                                {% else %}
+                                N/A
+                                {% endif %}
+                            </td>
+                            <td>{{ formula.formula_items|length }} items</td>
+                            <td>PKR {{ "{0:,.2f}".format(total_cost) if total_cost else '0.00' }}</td>
+                            <td>{{ formula.updated_at.strftime('%Y-%m-%d %H:%M') if formula.updated_at else 'N/A' }}</td>
+                            <td>
+                                <div class="btn-group" role="group">
+                                    <a href="{{ url_for('formulas.view_formula', id=formula.id) }}" 
+                                       class="btn btn-sm btn-info" 
+                                       title="View" data-toggle="tooltip">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{{ url_for('formulas.edit_formula', id=formula.id) }}" 
+                                       class="btn btn-sm btn-primary" 
+                                       title="Edit" data-toggle="tooltip">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ formula.id }}" title="Delete" data-toggle="tooltip">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+{% endfor %}
+
+{% for formula, total_cost in formulas %}
+<!-- Delete Confirmation Modal for Each Formula -->
+<div class="modal fade" id="deleteModal{{ formula.id }}" tabindex="-1" role="dialog" aria-labelledby="deleteModalLabel{{ formula.id }}" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="deleteModalLabel{{ formula.id }}">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>You are about to delete the formula: <strong>{{ formula.name }}</strong>.</p>
+                {% if formula.formula_items %}
+                    <div class="alert alert-warning">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        This formula contains {{ formula.formula_items|length }} item(s). Deleting this formula will also delete all associated items.
+                    </div>
+                {% endif %}
+                <p class="text-danger"><strong>Warning:</strong> This action cannot be undone.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i> Cancel
+                </button>
+                <form action="{{ url_for('formulas.delete_formula', id=formula.id) }}" method="POST" class="d-inline">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash-alt me-1"></i> Delete Permanently
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    $(document).ready(function() {
+        // Initialize tooltips
+        $('[data-toggle="tooltip"]').tooltip();
+
+        // Initialize DataTable with search functionality
+        var table = $('#formulasTable').DataTable({
+            "pageLength": 25,
+            "order": [[4, 'desc']], // Sort by last updated by default
+            "columnDefs": [
+                { "orderable": false, "targets": [5] } // Disable sorting on actions column
+            ],
+            "language": {
+                "search": "",
+                "searchPlaceholder": "Search formulas...",
+                "lengthMenu": "Show _MENU_ entries",
+                "info": "Showing _START_ to _END_ of _TOTAL_ entries",
+                "infoEmpty": "No entries found",
+                "infoFiltered": "(filtered from _MAX_ total entries)",
+                "zeroRecords": "No matching formulas found",
+                "paginate": {
+                    "first": "First",
+                    "last": "Last",
+                    "next": "Next",
+                    "previous": "Previous"
+                }
+            },
+            "dom": "<'row'<'col-sm-12 col-md-6'l><'col-sm-12 col-md-6'f>>" +
+                   "<'row'<'col-sm-12'tr>>" +
+                   "<'row'<'col-sm-12 col-md-5'i><'col-sm-12 col-md-7'p>>"
+        });
+
+        // Sync search input with DataTable search
+        $('#searchInput').on('keyup', function() {
+            table.search(this.value).draw();
+        });
+    });
+</script>
+{% endblock %}

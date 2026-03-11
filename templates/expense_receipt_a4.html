@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Voucher - {{ expense.expense_number }}</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: white;
+        }
+        .invoice-container {
+            max-width: 210mm;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #333;
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+        .company-name {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        .company-info {
+            font-size: 14px;
+            color: #666;
+        }
+        .invoice-details {
+            margin-bottom: 30px;
+        }
+        .footer {
+            clear: both;
+            text-align: center;
+            border-top: 1px solid #ddd;
+            padding-top: 20px;
+            margin-top: 30px;
+            color: #666;
+            font-size: 12px;
+        }
+        @media print {
+            body { margin: 0; padding: 0; }
+            .invoice-container { box-shadow: none; margin: 0; padding: 20px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="invoice-container">
+        <div class="header">
+            {% if settings and settings.business_name %}
+            <div class="company-name">{{ settings.business_name }}</div>
+            {% else %}
+            <div class="company-name">Your Business Name</div>
+            {% endif %}
+            <div class="company-info">
+                {% if settings and settings.business_address %}
+                {{ settings.business_address | replace('\n', '<br>') | safe }}<br>
+                {% endif %}
+                {% if settings and settings.business_phone %}
+                Phone: {{ settings.business_phone }}
+                {% endif %}
+            </div>
+        </div>
+
+        <h2 style="text-align: center; margin-bottom: 30px;">Expense Voucher</h2>
+
+        <div class="invoice-details">
+            <p><strong>Voucher #:</strong> {{ expense.expense_number }}</p>
+            <p><strong>Date:</strong> {{ expense.expense_date.strftime('%d/%m/%Y %H:%M') }}</p>
+            <p><strong>Category:</strong> {{ expense.category.name }}</p>
+            <p><strong>User:</strong> {{ expense.user.username }}</p>
+            <hr>
+            <p><strong>Description:</strong><br>{{ expense.description }}</p>
+            <hr>
+            <p><strong>Amount:</strong> PKR {{ "{:,.2f}".format(expense.amount or 0) }}</p>
+            <p><strong>Payment Method:</strong> {{ expense.payment_method }}</p>
+            {% if expense.reference_number %}
+            <p><strong>Reference:</strong> {{ expense.reference_number }}</p>
+            {% endif %}
+        </div>
+
+        <div class="footer">
+             {% if settings and settings.receipt_footer %}
+                <p>{{ settings.receipt_footer | replace('\n', '<br>') | safe }}</p>
+            {% else %}
+                <p>Thank you for your business!</p>
+            {% endif %}
+            <p>This is a computer generated voucher.</p>
+        </div>
+    </div>
+
+    <script>
+        window.onload = function() {
+            window.print();
+        }
+    </script>
+</body>
+</html>

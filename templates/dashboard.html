@@ -1,0 +1,321 @@
+{% extends "base.html" %}
+
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard">
+    <!-- Summary Cards -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="smart-card sales-card">
+                <div class="card-icon">
+                    <i class="fas fa-chart-line"></i>
+                </div>
+                <div class="card-content">
+                    <h3>PKR {{ "{:,.2f}".format(daily_sales) }}</h3>
+                    <p>Today's Sales</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="smart-card purchases-card">
+                <div class="card-icon">
+                    <i class="fas fa-shopping-cart"></i>
+                </div>
+                <div class="card-content">
+                    <h3>PKR {{ "{:,.2f}".format(daily_purchases) }}</h3>
+                    <p>Today's Purchases</p>
+                </div>
+            </div>
+        </div>
+        
+        {% if current_user.role == 'admin' %}
+        <div class="col-md-3">
+            <div class="smart-card profit-card">
+                <div class="card-icon">
+                    <i class="fas fa-coins"></i>
+                </div>
+                <div class="card-content">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h3 class="profit-amount" style="display: none;">PKR {{ "{:,.2f}".format(net_profit) }}</h3>
+                        <h3 class="profit-placeholder">•••••••</h3>
+                        <button type="button" class="btn btn-sm btn-link p-0 toggle-profit" title="Show/Hide">
+                            <i class="fas fa-eye"></i>
+                        </button>
+                    </div>
+                    <p>Net Profit</p>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="col-md-3">
+            <div class="smart-card info-card">
+                <div class="card-icon">
+                    <i class="fas fa-info-circle"></i>
+                </div>
+                <div class="card-content">
+                    <h3>{{ current_user.role|title }}</h3>
+                    <p>User Role</p>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <div class="col-md-3">
+            <div class="smart-card alerts-card">
+                <div class="card-icon">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <div class="card-content">
+                    <h3>{{ low_stock_products }}</h3>
+                    <p>Low Stock Items</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts and Recent Activity -->
+    <div class="row">
+        <div class="col-md-8">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-area"></i> Sales Trend (Last 7 Days)</h5>
+                </div>
+                <div class="card-body">
+                    <canvas id="salesChart" height="300"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-bell"></i> Notifications</h5>
+                </div>
+                <div class="card-body">
+                    <div class="notification-list">
+                        {% if customers_due > 0 %}
+                        <div class="notification-item">
+                            <i class="fas fa-user-clock text-warning"></i>
+                            <div>
+                                <strong>Customer Dues</strong>
+                                <p>PKR {{ "{:,.2f}".format(customers_due) }} pending</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if suppliers_due > 0 %}
+                        <div class="notification-item">
+                            <i class="fas fa-truck text-info"></i>
+                            <div>
+                                <strong>Supplier Dues</strong>
+                                <p>PKR {{ "{:,.2f}".format(suppliers_due) }} pending</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                        
+                        {% if low_stock_products > 0 %}
+                        <div class="notification-item">
+                            <i class="fas fa-boxes text-danger"></i>
+                            <div>
+                                <strong>Low Stock Alert</strong>
+                                <p>{{ low_stock_products }} items need restocking</p>
+                            </div>
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Transactions -->
+    <div class="row mt-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-receipt"></i> Recent Sales</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Customer</th>
+                                    <th>Amount</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for sale in recent_sales %}
+                                <tr>
+                                    <td>{{ sale.invoice_number }}</td>
+                                    <td>{{ sale.customer.name if sale.customer else 'Walk-in' }}</td>
+                                    <td>PKR {{ "{:,.2f}".format(sale.total_amount) }}</td>
+                                    <td>{{ sale.sale_date.strftime('%d/%m %H:%M') }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        {% if current_user.role == 'admin' %}
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-shopping-bag"></i> Recent Purchases</h5>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Supplier</th>
+                                    <th>Amount</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for purchase in recent_purchases %}
+                                <tr>
+                                    <td>{{ purchase.invoice_number }}</td>
+                                    <td>{{ purchase.supplier.name if purchase.supplier else 'Unknown' }}</td>
+                                    <td>PKR {{ "{:,.2f}".format(purchase.total_amount) }}</td>
+                                    <td>{{ purchase.purchase_date.strftime('%d/%m %H:%M') }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<style>
+    .toggle-profit {
+        color: inherit;
+        opacity: 0.7;
+        transition: opacity 0.2s;
+    }
+    .toggle-profit:hover {
+        opacity: 1;
+        color: inherit;
+    }
+</style>
+<script>
+    // Toggle profit visibility
+    document.addEventListener('DOMContentLoaded', function() {
+        const toggleBtn = document.querySelector('.toggle-profit');
+        const profitAmount = document.querySelector('.profit-amount');
+        const profitPlaceholder = document.querySelector('.profit-placeholder');
+        let isVisible = false;
+
+        toggleBtn.addEventListener('click', function() {
+            isVisible = !isVisible;
+            if (isVisible) {
+                profitAmount.style.display = 'block';
+                profitPlaceholder.style.display = 'none';
+                this.innerHTML = '<i class="fas fa-eye-slash"></i>';
+            } else {
+                profitAmount.style.display = 'none';
+                profitPlaceholder.style.display = 'block';
+                this.innerHTML = '<i class="fas fa-eye"></i>';
+            }
+            this.setAttribute('title', isVisible ? 'Hide' : 'Show');
+        });
+    });
+</script>
+
+<script>
+// Sales chart
+let salesChart;
+
+function loadSalesChart() {
+    fetch('/api/dashboard-data')
+        .then(response => response.json())
+        .then(data => {
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            
+            if (salesChart) {
+                salesChart.destroy();
+            }
+            
+            salesChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.sales_chart.map(item => new Date(item.date).toLocaleDateString()),
+                    datasets: [{
+                        label: 'Daily Sales',
+                        data: data.sales_chart.map(item => item.amount),
+                        borderColor: '#007bff',
+                        backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    return 'PKR ' + value.toLocaleString();
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .catch(error => {
+            console.error('Error loading chart data:', error);
+        });
+}
+
+// Load chart on page load
+document.addEventListener('DOMContentLoaded', function() {
+    loadSalesChart();
+    
+    // Refresh chart every 5 minutes
+    setInterval(loadSalesChart, 300000);
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey) {
+        switch(e.key) {
+            case '1':
+                e.preventDefault();
+                window.location.href = '/sales/new';
+                break;
+            case '2':
+                e.preventDefault();
+                window.location.href = '/purchases/new';
+                break;
+            case '3':
+                e.preventDefault();
+                window.location.href = '/inventory/';
+                break;
+        }
+    }
+});
+</script>
+{% endblock %}

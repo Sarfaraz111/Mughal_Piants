@@ -1,0 +1,565 @@
+{% extends "base.html" %}
+
+{% block page_title %}Suppliers{% endblock %}
+
+{% block content %}
+<div class="suppliers-module">
+    <!-- Header with Add Supplier button -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-truck"></i> Supplier Management</h4>
+        <div>
+            <button class="btn btn-warning me-2" onclick="showDueSuppliers()">
+                <i class="fas fa-clock"></i> Due Suppliers
+            </button>
+            <button class="btn btn-primary" onclick="showSupplierModal()" data-shortcut="Ctrl+N">
+                <i class="fas fa-plus"></i> Add Supplier
+            </button>
+        </div>
+    </div>
+
+    <!-- Search Filter -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <input type="text" class="form-control" id="search-suppliers" placeholder="Search suppliers...">
+                </div>
+                <div class="col-md-3">
+                    <button class="btn btn-outline-primary w-100" onclick="loadSuppliers()">
+                        <i class="fas fa-search"></i> Search
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Suppliers Table -->
+    <div class="card">
+        <div class="card-header">
+            <h5><i class="fas fa-list"></i> Suppliers</h5>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped" id="suppliers-table">
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Balance</th>
+                            <th>Added</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="suppliers-tbody">
+                        <!-- Suppliers will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <nav>
+                <ul class="pagination justify-content-center" id="pagination">
+                </ul>
+            </nav>
+        </div>
+    </div>
+</div>
+
+<!-- Supplier Modal -->
+<div class="modal fade" id="supplierModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="supplierModalTitle">Add New Supplier</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="supplier-form">
+                    <input type="hidden" id="supplier-id">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Supplier Name *</label>
+                                <input type="text" class="form-control" id="supplier-name" required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Phone</label>
+                                <input type="text" class="form-control" id="supplier-phone">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Email</label>
+                                <input type="email" class="form-control" id="supplier-email">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Balance</label>
+                                <input type="number" class="form-control" id="supplier-balance" step="0.01" readonly>
+                                <small class="text-muted">Balance is updated automatically from transactions</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" id="supplier-address" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveSupplier()">Save Supplier</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Supplier Details Modal -->
+<div class="modal fade" id="supplierDetailsModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Supplier Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="supplier-info">
+                            <h6>Supplier Information</h6>
+                            <p><strong>Name:</strong> <span id="detail-supplier-name"></span></p>
+                            <p><strong>Phone:</strong> <span id="detail-supplier-phone"></span></p>
+                            <p><strong>Email:</strong> <span id="detail-supplier-email"></span></p>
+                            <p><strong>Balance:</strong> <span id="detail-supplier-balance" class="fw-bold"></span></p>
+                            <p><strong>Address:</strong> <span id="detail-supplier-address"></span></p>
+
+                            <div class="mt-3" id="payment-section">
+                                <h6>Record Payment</h6>
+                                <div class="mb-2">
+                                    <input type="number" class="form-control" id="payment-amount"
+                                        placeholder="Payment Amount" step="0.01" min="0">
+                                </div>
+                                <button class="btn btn-success w-100" onclick="recordSupplierPayment()">
+                                    <i class="fas fa-money-bill"></i> Record Payment
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-8">
+                        <div class="transaction-history">
+                            <h6>Purchase History</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Invoice</th>
+                                            <th>Amount</th>
+                                            <th>Paid</th>
+                                            <th>Outstanding</th>
+                                            <th>Status</th>
+                                            <th>Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="supplier-transactions">
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Due Suppliers Modal -->
+<div class="modal fade" id="dueSuppliersModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-clock text-warning"></i> Suppliers with Due Amounts</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Supplier</th>
+                                <th>Phone</th>
+                                <th>Due Amount</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="due-suppliers-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteSupplierModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>You are about to delete the following supplier:</p>
+                <div class="alert alert-warning">
+                    <h5 class="alert-heading" id="delete-supplier-name">Supplier Name</h5>
+                    <p class="mb-0">This action cannot be undone.</p>
+                </div>
+                <div id="delete-supplier-details"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                    <i class="fas fa-times me-1"></i> Cancel
+                </button>
+                <button type="button" class="btn btn-danger" onclick="deleteSupplier()">
+                    <i class="fas fa-trash-alt me-1"></i> Delete Supplier
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    let currentSupplierId = null;
+
+    function loadSuppliers(page = 1) {
+        const search = document.getElementById('search-suppliers').value;
+
+        showLoading();
+        fetch(`/suppliers/api/suppliers?page=${page}&search=${search}`)
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('suppliers-tbody');
+                tbody.innerHTML = '';
+                data.suppliers.forEach(supplier => {
+                    const row = `
+                    <tr>
+                        <td>${supplier.name}</td>
+                        <td>${supplier.phone || '-'}</td>
+                        <td>${supplier.email || '-'}</td>
+                        <td class="${supplier.balance > 0 ? 'text-danger fw-bold' : ''}">
+                            PKR ${supplier.balance.toLocaleString()}
+                        </td>
+                        <td>${new Date(supplier.created_at).toLocaleDateString()}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="showSupplierDetails(${supplier.id})" title="View Details">
+                                <i class="fas fa-eye"></i>
+                            </button>
+                            <a href="/suppliers/ledger/${supplier.id}" class="btn btn-sm btn-outline-info" title="Supplier Ledger">
+                                <i class="fas fa-file-invoice"></i>
+                            </a>
+                            <button class="btn btn-sm btn-outline-secondary" onclick="editSupplier(${supplier.id})" title="Edit">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="confirmDeleteSupplier(${supplier.id})" title="Delete">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                    tbody.innerHTML += row;
+                });
+
+                updatePagination(data.current_page, data.pages, loadSuppliers);
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error loading suppliers:', error);
+                showToast('Error loading suppliers', 'error');
+                hideLoading();
+            });
+    }
+
+    function showSupplierModal(id = null) {
+        currentSupplierId = id;
+        const modal = new bootstrap.Modal(document.getElementById('supplierModal'));
+        const title = document.getElementById('supplierModalTitle');
+
+        if (id) {
+            title.textContent = 'Edit Supplier';
+            loadSupplierData(id);
+        } else {
+            title.textContent = 'Add New Supplier';
+            document.getElementById('supplier-form').reset();
+            document.getElementById('supplier-id').value = '';
+        }
+
+        modal.show();
+    }
+
+    function loadSupplierData(id) {
+        fetch(`/suppliers/api/supplier/${id}`)
+            .then(response => response.json())
+            .then(supplier => {
+                document.getElementById('supplier-id').value = supplier.id;
+                document.getElementById('supplier-name').value = supplier.name;
+                document.getElementById('supplier-phone').value = supplier.phone || '';
+                document.getElementById('supplier-email').value = supplier.email || '';
+                document.getElementById('supplier-address').value = supplier.address || '';
+                document.getElementById('supplier-balance').value = supplier.balance;
+            })
+            .catch(error => {
+                console.error('Error loading supplier:', error);
+                showToast('Error loading supplier data', 'error');
+            });
+    }
+
+    function saveSupplier() {
+        const formData = {
+            id: document.getElementById('supplier-id').value || null,
+            name: document.getElementById('supplier-name').value,
+            phone: document.getElementById('supplier-phone').value,
+            email: document.getElementById('supplier-email').value,
+            address: document.getElementById('supplier-address').value
+        };
+
+        if (!formData.name.trim()) {
+            showToast('Supplier name is required', 'error');
+            return;
+        }
+
+        showLoading();
+        fetch('/suppliers/api/save-supplier', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(formData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('supplierModal')).hide();
+                    loadSuppliers();
+                } else {
+                    showToast(data.error || 'Error saving supplier', 'error');
+                }
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error saving supplier:', error);
+                showToast('Error saving supplier', 'error');
+                hideLoading();
+            });
+    }
+
+    function editSupplier(id) {
+        showSupplierModal(id);
+    }
+
+    function showSupplierDetails(id) {
+        currentSupplierId = id;
+
+        // Load supplier data
+        fetch(`/suppliers/api/supplier/${id}`)
+            .then(response => response.json())
+            .then(supplier => {
+                document.getElementById('detail-supplier-name').textContent = supplier.name;
+                document.getElementById('detail-supplier-phone').textContent = supplier.phone || '-';
+                document.getElementById('detail-supplier-email').textContent = supplier.email || '-';
+                document.getElementById('detail-supplier-balance').textContent = `PKR ${supplier.balance.toLocaleString()}`;
+                document.getElementById('detail-supplier-address').textContent = supplier.address || '-';
+
+                // Show/hide payment section based on balance
+                const paymentSection = document.getElementById('payment-section');
+                paymentSection.style.display = supplier.balance > 0 ? 'block' : 'none';
+            });
+
+        // Load transaction history
+        loadSupplierTransactions(id);
+
+        const modal = new bootstrap.Modal(document.getElementById('supplierDetailsModal'));
+        modal.show();
+    }
+
+    function loadSupplierTransactions(supplierId) {
+        fetch(`/suppliers/api/supplier-transactions/${supplierId}`)
+            .then(response => response.json())
+            .then(transactions => {
+                const tbody = document.getElementById('supplier-transactions');
+                tbody.innerHTML = '';
+
+                transactions.forEach(transaction => {
+                    const row = `
+                    <tr>
+                        <td>${transaction.invoice_number}</td>
+                        <td>PKR ${transaction.total_amount.toLocaleString()}</td>
+                        <td>PKR ${transaction.paid_amount.toLocaleString()}</td>
+                        <td class="${transaction.outstanding > 0 ? 'text-danger fw-bold' : ''}">
+                            PKR ${transaction.outstanding.toLocaleString()}
+                        </td>
+                        <td>
+                            <span class="badge bg-${transaction.payment_status === 'paid' ? 'success' : transaction.payment_status === 'partial' ? 'warning' : 'danger'}">
+                                ${transaction.payment_status}
+                            </span>
+                        </td>
+                        <td>${new Date(transaction.purchase_date).toLocaleDateString()}</td>
+                    </tr>
+                `;
+                    tbody.innerHTML += row;
+                });
+            })
+            .catch(error => {
+                console.error('Error loading transactions:', error);
+                showToast('Error loading transaction history', 'error');
+            });
+    }
+
+    function recordSupplierPayment() {
+        const paymentAmount = parseFloat(document.getElementById('payment-amount').value);
+
+        if (!paymentAmount || paymentAmount <= 0) {
+            showToast('Please enter a valid payment amount', 'error');
+            return;
+        }
+
+        const paymentData = {
+            supplier_id: currentSupplierId,
+            payment_amount: paymentAmount
+        };
+
+        showLoading();
+        fetch('/suppliers/api/payment', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(paymentData)
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    document.getElementById('payment-amount').value = '';
+                    showSupplierDetails(currentSupplierId); // Refresh details
+                    loadSuppliers(); // Refresh main table
+                } else {
+                    showToast(data.error || 'Error recording payment', 'error');
+                }
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error recording payment:', error);
+                showToast('Error recording payment', 'error');
+                hideLoading();
+            });
+    }
+
+    function showDueSuppliers() {
+        fetch('/suppliers/api/due-suppliers')
+            .then(response => response.json())
+            .then(suppliers => {
+                const tbody = document.getElementById('due-suppliers-tbody');
+                tbody.innerHTML = '';
+
+                suppliers.forEach(supplier => {
+                    const row = `
+                    <tr>
+                        <td>${supplier.name}</td>
+                        <td>${supplier.phone || '-'}</td>
+                        <td class="text-danger fw-bold">PKR ${supplier.balance.toLocaleString()}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-primary" onclick="showSupplierDetails(${supplier.id})">
+                                <i class="fas fa-eye"></i> View
+                            </button>
+                        </td>
+                    </tr>
+                `;
+                    tbody.innerHTML += row;
+                });
+
+                const modal = new bootstrap.Modal(document.getElementById('dueSuppliersModal'));
+                modal.show();
+            })
+            .catch(error => {
+                console.error('Error loading due suppliers:', error);
+                showToast('Error loading due suppliers', 'error');
+            });
+    }
+
+    function confirmDeleteSupplier(supplierId) {
+        currentSupplierId = supplierId;
+
+        // Load supplier details for confirmation
+        fetch(`/suppliers/api/supplier/${supplierId}`)
+            .then(response => response.json())
+            .then(supplier => {
+                document.getElementById('delete-supplier-name').textContent = supplier.name;
+
+                let details = '';
+                if (supplier.phone) details += `<p><strong>Phone:</strong> ${supplier.phone}</p>`;
+                if (supplier.email) details += `<p><strong>Email:</strong> ${supplier.email}</p>`;
+                if (supplier.balance > 0) details += `<p><strong class="text-danger">Outstanding Balance:</strong> PKR ${supplier.balance.toLocaleString()}</p>`;
+
+                document.getElementById('delete-supplier-details').innerHTML = details;
+
+                const modal = new bootstrap.Modal(document.getElementById('deleteSupplierModal'));
+                modal.show();
+            })
+            .catch(error => {
+                console.error('Error loading supplier details:', error);
+                showToast('Error loading supplier details', 'error');
+            });
+    }
+
+    function deleteSupplier() {
+        if (!currentSupplierId) return;
+
+        showLoading();
+        fetch(`/suppliers/api/delete-supplier/${currentSupplierId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    bootstrap.Modal.getInstance(document.getElementById('deleteSupplierModal')).hide();
+                    loadSuppliers();
+                } else {
+                    showToast(data.error || 'Error deleting supplier', 'error');
+                }
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error deleting supplier:', error);
+                showToast('Error deleting supplier', 'error');
+                hideLoading();
+            });
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', function (e) {
+        if (e.ctrlKey && e.key === 'n') {
+            e.preventDefault();
+            showSupplierModal();
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadSuppliers();
+    });
+</script>
+{% endblock %}

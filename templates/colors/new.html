@@ -1,0 +1,166 @@
+{% extends "colors/base.html" %}
+
+{% block page_title %}Add New Color{% endblock %}
+{% block content_title %}Add New Color{% endblock %}
+
+{% block colors_content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Color Information</h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ url_for('colors.new') }}" id="colorForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                {{ form.name.label(class="form-label") }}
+                                {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else "")) }}
+                                {% if form.name.errors %}
+                                    <div class="invalid-feedback">
+                                        {{ form.name.errors[0] }}
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group mb-3">
+                                {{ form.color_code.label(class="form-label") }}
+                                <div class="input-group">
+                                    <span class="input-group-text p-0 border-0">
+                                        <div class="color-preview ms-2" style="width: 38px; height: 38px; border: 1px solid #ddd; border-radius: 4px; background-color: {{ form.color_code.data or '#000000' }};"></div>
+                                    </span>
+                                    {{ form.color_code(class="form-control form-control-color" + (" is-invalid" if form.color_code.errors else ""), 
+                                        style="height: 38px; min-width: 60px;") }}
+                                    {% if form.color_code.errors %}
+                                        <div class="invalid-feedback">
+                                            {{ form.color_code.errors[0] }}
+                                        </div>
+                                    {% endif %}
+                                </div>
+                                <small class="form-text text-muted">Click to pick a color</small>
+                            </div>
+                            
+                            <div class="form-group">
+                                {{ form.color_code_manual.label(class="form-label") }}
+                                {{ form.color_code_manual(class="form-control" + (" is-invalid" if form.color_code_manual.errors else ""), 
+                                    placeholder="e.g., Br-012, RD-456") }}
+                                {% if form.color_code_manual.errors %}
+                                    <div class="invalid-feedback">
+                                        {{ form.color_code_manual.errors[0] }}
+                                    </div>
+                                {% endif %}
+                                <small class="form-text text-muted">Enter a custom color code (optional if color picker is used)</small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), 
+                                          rows=3) }}
+                        {% if form.description.errors %}
+                            <div class="invalid-feedback">
+                                {{ form.description.errors[0] }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="form-check form-switch mb-4">
+                        {{ form.is_active(class="form-check-input" + (" is-invalid" if form.is_active.errors else "")) }}
+                        {{ form.is_active.label(class="form-check-label") }}
+                        {% if form.is_active.errors %}
+                            <div class="invalid-feedback">
+                                {{ form.is_active.errors[0] }}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-flex justify-content-between">
+                        <a href="{{ url_for('colors.index') }}" class="btn btn-secondary">
+                            <i class="fas fa-times me-1"></i> Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Save Color
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">Color Preview</h6>
+            </div>
+            <div class="card-body text-center">
+                <div class="mb-3">
+                    <div class="color-preview-large mx-auto" style="width: 150px; height: 150px; border: 1px solid #ddd; border-radius: 8px; margin-bottom: 1rem; background-color: {{ form.color_code.data or '#000000' }};"></div>
+                    <h5 id="colorNamePreview">{{ form.name.data or 'Color Name' }}</h5>
+                    <code id="colorCodePreview">{{ form.color_code.data or '#000000' }}</code>
+                </div>
+                <div class="alert alert-info small">
+                    <i class="fas fa-info-circle me-1"></i> 
+                    The color preview will update as you type. Click on the color box to choose a color.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+    // Update color preview when color input changes
+    const colorInput = document.getElementById('color_code');
+    const manualCodeInput = document.getElementById('color_code_manual');
+    
+    function updateColorPreview() {
+        const color = colorInput.value || '#000000';
+        const manualCode = manualCodeInput.value || '';
+        
+        // Update color preview
+        document.querySelectorAll('.color-preview, .color-preview-large').forEach(el => {
+            el.style.backgroundColor = color;
+        });
+        
+        // Update code preview
+        const codePreview = document.getElementById('colorCodePreview');
+        if (manualCode) {
+            codePreview.textContent = manualCode;
+        } else {
+            codePreview.textContent = color;
+        }
+    }
+    
+    if (colorInput) {
+        colorInput.addEventListener('input', updateColorPreview);
+    }
+    
+    if (manualCodeInput) {
+        manualCodeInput.addEventListener('input', updateColorPreview);
+    }
+    
+    // Update name preview when name input changes
+    document.getElementById('name').addEventListener('input', function() {
+        const name = this.value || 'Color Name';
+        document.getElementById('colorNamePreview').textContent = name;
+    });
+    
+    // Form validation
+    document.getElementById('colorForm').addEventListener('submit', function(e) {
+        const colorCode = document.getElementById('color_code').value;
+        if (!/^#[0-9A-F]{6}$/i.test(colorCode)) {
+            e.preventDefault();
+            alert('Please enter a valid color code in #RRGGBB format');
+            return false;
+        }
+        return true;
+    });
+</script>
+{% endblock %}

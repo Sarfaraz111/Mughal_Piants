@@ -1,0 +1,311 @@
+{% extends "raw_materials/base.html" %}
+
+{% block page_title %}Stock History - {{ material.name }}{% endblock %}
+
+{% block content_title %}Stock Movement History - {{ material.name }}{% endblock %}
+
+{% block page_actions %}
+    <a href="{{ url_for('raw_materials.edit', id=material.id) }}" class="btn btn-info mr-2">
+        <i class="fas fa-edit"></i> Edit Material
+    </a>
+{% endblock %}
+
+{% block raw_materials_content %}
+<div class="row">
+    <div class="col-lg-12">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                <h6 class="m-0 font-weight-bold text-primary">Stock Movement Details</h6>
+                <div class="btn-group
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="exportBtn">
+                        <i class="fas fa-file-export"></i> Export
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="printBtn">
+                        <i class="fas fa-print"></i> Print
+                    </button>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card border-left-primary h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-primary text-uppercase mb-1">
+                                            Current Stock</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            {{ "%.3f"|format(material.current_stock) }} {{ material.unit }}
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-boxes fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-left-warning h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-warning text-uppercase mb-1">
+                                            Minimum Stock Level</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            {{ "%.3f"|format(material.min_stock_level) }} {{ material.unit }}
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-exclamation-triangle fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-left-info h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-info text-uppercase mb-1">
+                                            Unit Cost</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            ${{ "%.2f"|format(material.cost_per_unit) }}
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-dollar-sign fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card border-left-success h-100 py-2">
+                            <div class="card-body">
+                                <div class="row no-gutters align-items-center">
+                                    <div class="col mr-2">
+                                        <div class="text-xs font-weight-bold text-success text-uppercase mb-1">
+                                            Total Value</div>
+                                        <div class="h5 mb-0 font-weight-bold text-gray-800">
+                                            ${{ "%.2f"|format(material.current_stock * material.cost_per_unit) }}
+                                        </div>
+                                    </div>
+                                    <div class="col-auto">
+                                        <i class="fas fa-calculator fa-2x text-gray-300"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="chart-area mb-4" style="height: 300px;">
+                    <canvas id="stockChart"></canvas>
+                </div>
+                
+                <div class="table-responsive">
+                    <table class="table table-bordered datatable" id="dataTable" width="100%" cellspacing="0">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                                <th>Reference</th>
+                                <th>Notes</th>
+                                <th>User</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in stock_movements %}
+                            <tr>
+                                <td>{{ movement.movement_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <span class="badge {% if movement.movement_type == 'in' %}badge-success{% else %}badge-danger{% endif %}">
+                                        {{ movement.movement_type|upper }}
+                                    </span>
+                                </td>
+                                <td class="text-right">{{ "%.3f"|format(movement.quantity) }} {{ material.unit }}</td>
+                                <td class="text-right">${{ "%.2f"|format(movement.unit_price) }}</td>
+                                <td class="text-right">${{ "%.2f"|format(movement.quantity * movement.unit_price) }}</td>
+                                <td>
+                                    {% if movement.reference_type and movement.reference_id %}
+                                        {% if movement.reference_type == 'purchase' %}
+                                            <a href="{{ url_for('purchases.view', id=movement.reference_id) }}">
+                                                PO-{{ movement.reference_id }}
+                                            </a>
+                                        {% elif movement.reference_type == 'production' %}
+                                            <a href="{{ url_for('production.view', id=movement.reference_id) }}">
+                                                PROD-{{ movement.reference_id }}
+                                            </a>
+                                        {% else %}
+                                            {{ movement.reference_type|title }} #{{ movement.reference_id }}
+                                        {% endif %}
+                                    {% else %}
+                                        -
+                                    {% endif %}
+                                </td>
+                                <td>{{ movement.notes or '-' }}</td>
+                                <td>{{ movement.user.username if movement.user else 'System' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center">No stock movement history found.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="font-weight-bold">
+                                <td colspan="2" class="text-right">TOTALS:</td>
+                                <td class="text-right">{{ "%.3f"|format(stock_movements|sum(attribute='quantity')) }} {{ material.unit }}</td>
+                                <td colspan="2" class="text-right">
+                                    ${{ "%.2f"|format(stock_movements|sum(attribute='total_value')) }}
+                                </td>
+                                <td colspan="3"></td>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<!-- Include Chart.js -->
+<script src="{{ url_for('static', filename='lib/chart.min.js') }}"></script>
+
+<script>
+$(document).ready(function() {
+    // Initialize DataTable
+    const table = $('.datatable').DataTable({
+        "order": [[0, "desc"]],
+        "dom": 'Bfrtip',
+        "buttons": [
+            'copy', 'csv', 'excel', 'pdf', 'print'
+        ]
+    });
+    
+    // Draw stock chart
+    const ctx = document.getElementById('stockChart').getContext('2d');
+    const dates = {{ stock_dates|tojson|safe }};
+    const stockLevels = {{ stock_levels|tojson|safe }};
+    
+    if (dates.length > 0) {
+        new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: dates,
+                datasets: [{
+                    label: 'Stock Level ({{ material.unit }})',
+                    data: stockLevels,
+                    borderColor: 'rgb(75, 192, 192)',
+                    tension: 0.1,
+                    fill: true,
+                    backgroundColor: 'rgba(75, 192, 192, 0.1)'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        title: {
+                            display: true,
+                            text: 'Stock Level ({{ material.unit }})'
+                        },
+                        ticks: {
+                            precision: 3
+                        }
+                    },
+                    x: {
+                        title: {
+                            display: true,
+                            text: 'Date'
+                        },
+                        ticks: {
+                            maxRotation: 45,
+                            minRotation: 45
+                        }
+                    }
+                },
+                plugins: {
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `Stock: ${parseFloat(context.raw).toFixed(3)} {{ material.unit }}`;
+                            }
+                        }
+                    }
+                }
+            }
+        });
+    } else {
+        $('#stockChart').parent().html('<p class="text-center text-muted my-4">Not enough data to display chart</p>');
+    }
+    
+    // Handle export button
+    $('#exportBtn').click(function() {
+        // Trigger DataTable export to Excel
+        const button = table.button('.buttons-excel');
+        button.trigger();
+    });
+    
+    // Handle print button
+    $('#printBtn').click(function() {
+        // Open print dialog with only the table
+        const printWindow = window.open('', '_blank');
+        printWindow.document.write(`
+            <html>
+                <head>
+                    <title>Stock History - {{ material.name }} - {{ material.sku }}</title>
+                    <link href="{{ url_for('static', filename='lib/bootstrap.min.css') }}" rel="stylesheet">
+                    <style>
+                        @media print {
+                            @page { size: landscape; }
+                            body { padding: 20px; }
+                            .no-print { display: none !important; }
+                            .table { font-size: 12px; }
+                            .table th { white-space: nowrap; }
+                        }
+                        .report-header { margin-bottom: 20px; }
+                        .report-title { font-size: 18px; font-weight: bold; }
+                        .report-subtitle { font-size: 14px; color: #6c757d; }
+                        .table-responsive { overflow-x: auto; }
+                    </style>
+                </head>
+                <body>
+                    <div class="container-fluid">
+                        <div class="report-header">
+                            <div class="row">
+                                <div class="col-6">
+                                    <div class="report-title">Stock Movement History</div>
+                                    <div class="report-subtitle">{{ material.name }} ({{ material.sku }})</div>
+                                </div>
+                                <div class="col-6 text-end">
+                                    <div>Generated on: ${new Date().toLocaleString()}</div>
+                                    <div>Current Stock: {{ "%.3f"|format(material.current_stock) }} {{ material.unit }}</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            ${$('#dataTable').parent().html()}
+                        </div>
+                    </div>
+                    <script>
+                        window.onload = function() { window.print(); };
+                    <\/script>
+                </body>
+            </html>
+        `);
+        printWindow.document.close();
+    });
+});
+</script>
+{% endblock %}

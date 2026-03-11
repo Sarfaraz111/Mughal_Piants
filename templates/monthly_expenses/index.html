@@ -1,0 +1,560 @@
+{% extends "base.html" %}
+
+{% block title %}Monthly Dues - AHAD AUTOZ{% endblock %}
+
+{% block extra_head %}
+<style>
+  .me-container { padding: 20px; background: #f8f9fa; min-height: 100vh; }
+  .me-card { background: #fff; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,.1); }
+  .me-card + .me-card { margin-top: 16px; }
+  .table th { background: #f8f9fa; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="me-container">
+  <div class="me-card p-3 d-flex justify-content-between align-items-center">
+    <div>
+      <h2 class="mb-0"><i class="fas fa-calendar-alt text-primary"></i> Monthly Dues</h2>
+      <small class="text-muted">Manage recurring monthly expenses</small>
+    </div>
+    <div class="d-flex gap-2">
+      <button class="btn btn-secondary" onclick="reloadList()"><i class="fas fa-sync"></i> Refresh</button>
+      <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#meModal" onclick="openCreate()"><i class="fas fa-plus"></i> Add</button>
+    </div>
+  </div>
+
+  <div class="me-card p-3 mb-3">
+    <div class="row g-2 mb-3">
+      <div class="col-md-4">
+        <div class="card bg-primary text-white">
+          <div class="card-body">
+            <h5 class="card-title">TOTAL MONTHLY DUES</h5>
+            <h3 class="mb-0" id="totalDues">Rs. 0.00</h3>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card bg-success text-white">
+          <div class="card-body">
+            <h5 class="card-title">TOTAL PAID</h5>
+            <h3 class="mb-0" id="totalPaid">Rs. 0.00</h3>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="card bg-danger text-white">
+          <div class="card-body">
+            <h5 class="card-title">REMAINING DUES</h5>
+            <h3 class="mb-0" id="remainingDues">Rs. 0.00</h3>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-2">
+        <label class="form-label">Month</label>
+        <select id="monthFilter" class="form-select">
+          <option value="1">January</option>
+          <option value="2">February</option>
+          <option value="3">March</option>
+          <option value="4">April</option>
+          <option value="5">May</option>
+          <option value="6">June</option>
+          <option value="7">July</option>
+          <option value="8">August</option>
+          <option value="9">September</option>
+          <option value="10">October</option>
+          <option value="11">November</option>
+          <option value="12">December</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Year</label>
+        <select id="yearFilter" class="form-select">
+          <!-- Will be populated with JavaScript -->
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Search</label>
+        <input id="q" class="form-control" placeholder="name or description" />
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Type</label>
+        <select id="typeFilter" class="form-select"><option value="">All</option></select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label">Active</label>
+        <select id="activeFilter" class="form-select">
+          <option value="">All</option>
+          <option value="true">Active</option>
+          <option value="false">Inactive</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <button class="btn btn-outline-primary w-100" onclick="reloadList()"><i class="fas fa-search"></i> Filter</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="me-card">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Due Day</th>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Last Paid</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <nav class="mt-3">
+    <ul class="pagination justify-content-center" id="pager"></ul>
+  </nav>
+</div>
+
+<!-- Create/Edit Modal -->
+<div class="modal fade" id="meModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="meModalTitle">Add Monthly Expense</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="meId" />
+        <div class="mb-2">
+          <label class="form-label">Name *</label>
+          <input id="meName" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Description</label>
+          <input id="meDesc" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Amount *</label>
+          <input id="meAmount" type="number" step="0.01" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Due Day (1-31) *</label>
+          <input id="meDue" type="number" min="1" max="31" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Type *</label>
+          <select id="meType" class="form-select"></select>
+        </div>
+        <div class="row g-2">
+          <div class="col">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="meRecurring" checked />
+              <label class="form-check-label" for="meRecurring">Recurring</label>
+            </div>
+          </div>
+          <div class="col">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="meActive" checked />
+              <label class="form-check-label" for="meActive">Active</label>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="saveME()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Pay Modal -->
+<div class="modal fade" id="payModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Record Payment</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="payMEId" />
+        <div class="mb-2">
+          <label class="form-label">Amount *</label>
+          <input id="payAmount" type="number" step="0.01" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Date *</label>
+          <input id="payDate" type="date" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Method</label>
+          <select id="payMethod" class="form-select">
+            <option value="cash">Cash</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="check">Check</option>
+          </select>
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Reference</label>
+          <input id="payRef" class="form-control" />
+        </div>
+        <div class="mb-2">
+          <label class="form-label">Notes</label>
+          <textarea id="payNotes" class="form-control"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button class="btn btn-primary" onclick="submitPayment()">Record</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const pager = document.getElementById('pager');
+const tbody = document.getElementById('tbody');
+const monthFilter = document.getElementById('monthFilter');
+const yearFilter = document.getElementById('yearFilter');
+const totalDues = document.getElementById('totalDues');
+const totalPaid = document.getElementById('totalPaid');
+const remainingDues = document.getElementById('remainingDues');
+
+// Initialize year filter with current year and 5 years before/after
+function initYearFilter() {
+  const currentYear = new Date().getFullYear();
+  yearFilter.innerHTML = '';
+  for (let y = currentYear - 5; y <= currentYear + 5; y++) {
+    const option = document.createElement('option');
+    option.value = y;
+    option.textContent = y;
+    if (y === currentYear) option.selected = true;
+    yearFilter.appendChild(option);
+  }
+}
+
+// Set current month in filter
+function setCurrentMonth() {
+  const currentMonth = new Date().getMonth() + 1; // JavaScript months are 0-indexed
+  monthFilter.value = currentMonth;
+}
+
+async function loadTypes() {
+  const res = await fetch('/monthly-expenses/api/types');
+  const types = await res.json();
+  const typeSel = document.getElementById('typeFilter');
+  const meTypeSel = document.getElementById('meType');
+  meTypeSel.innerHTML = '';
+  types.forEach(t => {
+    const o1 = document.createElement('option'); o1.value = t; o1.textContent = t; meTypeSel.appendChild(o1);
+    const o2 = document.createElement('option'); o2.value = t; o2.textContent = t; typeSel.appendChild(o2);
+  });
+}
+
+function rowHtml(i){
+  const last = i.last_paid_date ? new Date(i.last_paid_date).toLocaleDateString() + ` (PKR ${i.last_paid_amount.toFixed(2)})` : '-';
+  const badge = i.is_active ? '<span class="badge bg-success">Active</span>' : '<span class="badge bg-secondary">Inactive</span>';
+  
+  // Add payment status badge
+  let statusBadge = '';
+  if (i.payment_status === 'Paid') {
+    statusBadge = '<span class="badge bg-success">Paid</span>';
+  } else if (i.payment_status === 'Partial') {
+    statusBadge = '<span class="badge bg-warning">Partial</span>';
+  } else {
+    statusBadge = '<span class="badge bg-danger">Unpaid</span>';
+  }
+  
+  return `<tr>
+    <td>${i.due_date}</td>
+    <td>${i.name}</td>
+    <td>${i.type}</td>
+    <td>PKR ${i.amount.toFixed(2)}</td>
+    <td>${last}</td>
+    <td>${badge} ${statusBadge}</td>
+    <td>
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-primary" onclick="openEdit(${i.id})"><i class="fas fa-edit"></i></button>
+        <button class="btn btn-outline-success" onclick="openPay(${i.id})"><i class="fas fa-receipt"></i></button>
+        <button class="btn btn-outline-danger" onclick="delME(${i.id})"><i class="fas fa-trash"></i></button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+async function reloadList(page=1){
+  try {
+    const q = document.getElementById('q').value.trim();
+    const type = document.getElementById('typeFilter').value;
+    const is_active = document.getElementById('activeFilter').value;
+    const month = monthFilter.value;
+    const year = yearFilter.value;
+    const url = new URL(location.origin + '/monthly-expenses/api/list');
+    url.searchParams.set('page', page);
+    if(q) url.searchParams.set('search', q);
+    if(type) url.searchParams.set('type', type);
+    if(is_active!== '') url.searchParams.set('is_active', is_active);
+    url.searchParams.set('month', month);
+    url.searchParams.set('year', year);
+
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`HTTP error! status: ${res.status}`);
+    }
+
+    const data = await res.json();
+
+    // Update summary cards
+    if (data.summary) {
+      totalDues.textContent = `Rs. ${data.summary.total_dues.toFixed(2)}`;
+      totalPaid.textContent = `Rs. ${data.summary.total_paid.toFixed(2)}`;
+      remainingDues.textContent = `Rs. ${data.summary.remaining_dues.toFixed(2)}`;
+    }
+
+    tbody.innerHTML = data.items.length ? data.items.map(rowHtml).join('') :
+      '<tr><td colspan="7" class="text-center py-3">No monthly expenses found</td>';
+
+    // pager
+    pager.innerHTML = '';
+    for(let p=1; p<=data.pages; p++){
+      const li = document.createElement('li');
+      li.className = 'page-item' + (p===data.current_page?' active':'');
+      li.innerHTML = `<a class="page-link" href="#">${p}</a>`;
+      li.onclick = (e)=>{ e.preventDefault(); reloadList(p); };
+      pager.appendChild(li);
+    }
+
+  } catch (error) {
+    console.error('Reload list error:', error);
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-3 text-danger">Error loading data. Please try again.</td>';
+    showAlert('Failed to load monthly expenses. Please check your connection and try again.', 'danger');
+  }
+}
+
+function openCreate(){
+  document.getElementById('meId').value = '';
+  document.getElementById('meName').value = '';
+  document.getElementById('meDesc').value = '';
+  document.getElementById('meAmount').value = '';
+  document.getElementById('meDue').value = '';
+  document.getElementById('meRecurring').checked = true;
+  document.getElementById('meActive').checked = true;
+  document.getElementById('meModalTitle').textContent = 'Add Monthly Expense';
+}
+
+async function openEdit(id){
+  const res = await fetch(`/monthly-expenses/api/get/${id}`);
+  const i = await res.json();
+  document.getElementById('meId').value = i.id;
+  document.getElementById('meName').value = i.name;
+  document.getElementById('meDesc').value = i.description || '';
+  document.getElementById('meAmount').value = i.amount;
+  document.getElementById('meDue').value = i.due_date;
+  document.getElementById('meType').value = i.type;
+  document.getElementById('meRecurring').checked = !!i.is_recurring;
+  document.getElementById('meActive').checked = !!i.is_active;
+  document.getElementById('meModalTitle').textContent = 'Edit Monthly Expense';
+  const modal = new bootstrap.Modal(document.getElementById('meModal'));
+  modal.show();
+}
+
+// Show alert messages
+function showAlert(message, type = 'info') {
+  // Remove existing alerts
+  const existingAlerts = document.querySelectorAll('.alert-toast');
+  existingAlerts.forEach(alert => alert.remove());
+
+  // Create alert element
+  const alertDiv = document.createElement('div');
+  alertDiv.className = `alert alert-${type} alert-dismissible fade show alert-toast`;
+  alertDiv.style.cssText = 'position: fixed; top: 20px; right: 20px; z-index: 9999; min-width: 300px;';
+  alertDiv.innerHTML = `
+    ${message}
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+  `;
+
+  document.body.appendChild(alertDiv);
+
+  // Auto remove after 5 seconds
+  setTimeout(() => {
+    if (alertDiv.parentNode) {
+      alertDiv.remove();
+    }
+  }, 5000);
+}
+
+async function saveME(){
+  const saveBtn = document.querySelector('#meModal .btn-primary');
+  const originalText = saveBtn.innerHTML;
+  const modal = bootstrap.Modal.getInstance(document.getElementById('meModal'));
+
+  // Get form data
+  const name = document.getElementById('meName').value.trim();
+  const amount = parseFloat(document.getElementById('meAmount').value || '0');
+  const due_date = parseInt(document.getElementById('meDue').value || '0');
+  const type = document.getElementById('meType').value;
+
+  // Form validation
+  let errors = [];
+  if (!name) errors.push('Name is required');
+  if (isNaN(amount) || amount <= 0) errors.push('Amount must be greater than zero');
+  if (isNaN(due_date) || due_date < 1 || due_date > 31) errors.push('Due date must be between 1 and 31');
+  if (!type) errors.push('Type is required');
+
+  if (errors.length > 0) {
+    showAlert('Please fix the following errors:\n• ' + errors.join('\n• '), 'danger');
+    return;
+  }
+
+  // Show loading state
+  saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  saveBtn.disabled = true;
+
+  const payload = {
+    id: document.getElementById('meId').value || undefined,
+    name: name,
+    description: document.getElementById('meDesc').value.trim(),
+    amount: amount,
+    due_date: due_date,
+    type: type,
+    is_recurring: document.getElementById('meRecurring').checked,
+    is_active: document.getElementById('meActive').checked,
+  };
+
+  try {
+    const res = await fetch('/monthly-expenses/api/save', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+      showAlert(data.error || 'Failed to save monthly expense', 'danger');
+      return;
+    }
+
+    // Success
+    showAlert(data.message || 'Monthly expense saved successfully', 'success');
+    modal?.hide();
+    await reloadList();
+
+  } catch (error) {
+    console.error('Save error:', error);
+    showAlert('Network error. Please check your connection and try again.', 'danger');
+  } finally {
+    // Reset button state
+    saveBtn.innerHTML = originalText;
+    saveBtn.disabled = false;
+  }
+}
+
+function openPay(id){
+  document.getElementById('payMEId').value = id;
+  document.getElementById('payAmount').value = '';
+  document.getElementById('payDate').valueAsDate = new Date();
+  document.getElementById('payMethod').value = 'cash';
+  document.getElementById('payRef').value = '';
+  document.getElementById('payNotes').value = '';
+  new bootstrap.Modal(document.getElementById('payModal')).show();
+}
+
+async function submitPayment(){
+  const submitBtn = document.querySelector('#payModal .btn-primary');
+  const originalText = submitBtn.innerHTML;
+  const modal = bootstrap.Modal.getInstance(document.getElementById('payModal'));
+
+  // Get form data
+  const amount = parseFloat(document.getElementById('payAmount').value || '0');
+  const payment_date = document.getElementById('payDate').value;
+
+  // Form validation
+  let errors = [];
+  if (isNaN(amount) || amount <= 0) errors.push('Amount must be greater than zero');
+  if (!payment_date) errors.push('Payment date is required');
+
+  if (errors.length > 0) {
+    showAlert('Please fix the following errors:\n• ' + errors.join('\n• '), 'danger');
+    return;
+  }
+
+  // Show loading state
+  submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Recording...';
+  submitBtn.disabled = true;
+
+  const payload = {
+    monthly_expense_id: parseInt(document.getElementById('payMEId').value),
+    amount: amount,
+    payment_date: payment_date,
+    payment_method: document.getElementById('payMethod').value,
+    reference_number: document.getElementById('payRef').value.trim(),
+    notes: document.getElementById('payNotes').value.trim(),
+  };
+
+  try {
+    const res = await fetch('/monthly-expenses/api/pay', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+
+    if (!data.success) {
+      showAlert(data.error || 'Failed to record payment', 'danger');
+      return;
+    }
+
+    // Success
+    showAlert(data.message || 'Payment recorded successfully', 'success');
+    modal?.hide();
+    await reloadList();
+
+  } catch (error) {
+    console.error('Payment error:', error);
+    showAlert('Network error. Please check your connection and try again.', 'danger');
+  } finally {
+    // Reset button state
+    submitBtn.innerHTML = originalText;
+    submitBtn.disabled = false;
+  }
+}
+
+async function delME(id){
+  if(!confirm('Delete this monthly expense? This action cannot be undone.')) return;
+
+  try {
+    const res = await fetch(`/monthly-expenses/api/delete/${id}`, {method:'DELETE'});
+    const data = await res.json();
+
+    if(!data.success) {
+      showAlert(data.error || 'Failed to delete monthly expense', 'danger');
+      return;
+    }
+
+    showAlert(data.message || 'Monthly expense deleted successfully', 'success');
+    await reloadList();
+
+  } catch (error) {
+    console.error('Delete error:', error);
+    showAlert('Network error. Please check your connection and try again.', 'danger');
+  }
+}
+
+window.addEventListener('DOMContentLoaded', async ()=>{
+  // Initialize year filter and set current month
+  initYearFilter();
+  setCurrentMonth();
+  
+  await loadTypes();
+  await reloadList();
+});
+</script>
+{% endblock %}

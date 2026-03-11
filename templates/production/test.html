@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Page</title>
+    <script src="{{ url_for('static', filename='lib/jquery-3.6.0.min.js') }}"></script>
+</head>
+<body>
+    <h1>PRODUCTION TEST PAGE</h1>
+    <p>If you can see this, the route is working!</p>
+    
+    <button id="testBtn">Click Me</button>
+    
+    <script>
+        alert('TEST PAGE LOADED - JavaScript is working!');
+        
+        $(document).ready(function() {
+            alert('jQuery is working on test page!');
+            
+            $('#testBtn').click(function() {
+                alert('Button clicked! AJAX test...');
+                
+                $.get('/production/test_ajax')
+                    .done(function(response) {
+                        alert('SUCCESS: ' + JSON.stringify(response));
+                    })
+                    .fail(function(xhr, status, error) {
+                        alert('FAILED: ' + status + ' - ' + error);
+                    });
+            });
+        });
+    </script>
+</body>
+</html>

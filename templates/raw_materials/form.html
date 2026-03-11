@@ -1,0 +1,280 @@
+{% extends "raw_materials/base.html" %}
+
+{% block page_title %}{% if form.id.data %}Edit{% else %}New{% endif %} Raw Material{% endblock %}
+
+{% block content_title %}{% if form.id.data %}Edit Raw Material{% else %}Add New Raw Material{% endif %}{% endblock %}
+
+{% block raw_materials_content %}
+<div class="row">
+    <div class="col-lg-8 mx-auto">
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-{% if form.id.data %}edit{% else %}plus{% endif %}"></i>
+                    {% if form.id.data %}Edit{% else %}Add New{% endif %} Raw Material
+                </h6>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="rawMaterialForm">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="form-group row">
+                        <div class="col-md-6">
+                            {{ form.name.label(class="font-weight-bold") }}
+                            {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else "")) }}
+                            {% for error in form.name.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-6">
+                            {{ form.sku.label(class="font-weight-bold") }}
+                            {{ form.sku(class="form-control" + (" is-invalid" if form.sku.errors else "")) }}
+                            {% for error in form.sku.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        {{ form.description.label(class="font-weight-bold") }}
+                        {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows=3) }}
+                        {% for error in form.description.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="form-group row">
+                        <div class="col-md-4">
+                            {{ form.unit.label(class="font-weight-bold") }}
+                            {{ form.unit(class="form-control" + (" is-invalid" if form.unit.errors else "")) }}
+                            {% for error in form.unit.errors %}
+                                <div class="invalid-feedback">{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.current_stock.label(class="font-weight-bold") }}
+                            <div class="input-group">
+                                {{ form.current_stock(class="form-control" + (" is-invalid" if form.current_stock.errors else ""), 
+                                    **{'step': '0.001', 'min': '0'}) }}
+                                <div class="input-group-append">
+                                    <span class="input-group-text" id="unitDisplay">{{ form.unit.data or 'unit' }}</span>
+                                </div>
+                                {% for error in form.current_stock.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            {{ form.min_stock_level.label(class="font-weight-bold") }}
+                            <div class="input-group">
+                                {{ form.min_stock_level(class="form-control" + (" is-invalid" if form.min_stock_level.errors else ""), 
+                                    **{'step': '0.001', 'min': '0'}) }}
+                                <div class="input-group-append">
+                                    <span class="input-group-text">{{ form.unit.data or 'unit' }}</span>
+                                </div>
+                                {% for error in form.min_stock_level.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group row">
+                        <div class="col-md-6">
+                            {{ form.cost_per_unit.label(class="font-weight-bold") }}
+                            <div class="input-group">
+                                <div class="input-group-prepend">
+                                    <span class="input-group-text">$</span>
+                                </div>
+                                {{ form.cost_per_unit(class="form-control" + (" is-invalid" if form.cost_per_unit.errors else ""), 
+                                    **{'step': '0.01', 'min': '0.01'}) }}
+                                <div class="input-group-append">
+                                    <span class="input-group-text">/ {{ form.unit.data or 'unit' }}</span>
+                                </div>
+                                {% for error in form.cost_per_unit.errors %}
+                                    <div class="invalid-feedback">{{ error }}</div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="font-weight-bold d-block">Status</label>
+                                <div class="custom-control custom-switch">
+                                    {{ form.is_active(class="custom-control-input", id="isActive") }}
+                                    <label class="custom-control-label" for="isActive">
+                                        {% if form.is_active.data %}
+                                            Active
+                                        {% else %}
+                                            Inactive
+                                        {% endif %}
+                                    </label>
+                                </div>
+                                <small class="form-text text-muted">
+                                    Inactive materials won't be available for selection in forms.
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Save Changes
+                        </button>
+                        <a href="{{ url_for('raw_materials.index') }}" class="btn btn-secondary">
+                            <i class="fas fa-times"></i> Cancel
+                        </a>
+                        
+                        {% if form.id.data %}
+                        <div class="float-right">
+                            <a href="#" class="btn btn-outline-danger" id="deleteBtn">
+                                <i class="fas fa-trash"></i> Delete
+                            </a>
+                        </div>
+                        {% endif %}
+                    </div>
+                </form>
+                
+                {% if form.id.data %}
+                <!-- Hidden delete form -->
+                <form method="POST" action="{{ url_for('raw_materials.delete', id=form.id.data) }}" 
+                      id="deleteForm" class="d-none">
+                    <input type="hidden" name="_method" value="DELETE">
+                </form>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Stock Movement History Card -->
+        {% if form.id.data %}
+        <div class="card shadow mb-4">
+            <div class="card-header py-3">
+                <h6 class="m-0 font-weight-bold text-primary">
+                    <i class="fas fa-history"></i> Recent Stock Movements
+                </h6>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-striped">
+                        <thead>
+                            <tr>
+                                <th>Date</th>
+                                <th>Type</th>
+                                <th>Quantity</th>
+                                <th>Unit Price</th>
+                                <th>Total</th>
+                                <th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for movement in form.id.data and form.id.data.stock_movements|sort(attribute='movement_date', reverse=True)[:5] %}
+                            <tr>
+                                <td>{{ movement.movement_date.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <span class="badge {% if movement.movement_type == 'in' %}badge-success{% else %}badge-danger{% endif %}">
+                                        {{ movement.movement_type|upper }}
+                                    </span>
+                                </td>
+                                <td>{{ "%.3f"|format(movement.quantity) }} {{ form.unit.data }}</td>
+                                <td>${{ "%.2f"|format(movement.unit_price) }}</td>
+                                <td>${{ "%.2f"|format(movement.quantity * movement.unit_price) }}</td>
+                                <td>{{ movement.notes or '-' }}</td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center">No stock movement history found.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% if form.id.data and form.id.data.stock_movements|length > 5 %}
+                <div class="text-center mt-2">
+                    <a href="{{ url_for('raw_materials.stock_history', id=form.id.data) }}" class="btn btn-sm btn-outline-primary">
+                        View Full History
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script>
+$(document).ready(function() {
+    // Update unit display when unit changes
+    $('select[name="unit"]').change(function() {
+        const unit = $(this).val();
+        $('.input-group-text').text(unit);
+    });
+    
+    // Toggle status text
+    $('#isActive').change(function() {
+        const label = $(this).next('label');
+        if ($(this).is(':checked')) {
+            label.text('Active');
+        } else {
+            label.text('Inactive');
+        }
+    });
+    
+    // Handle delete button click
+    $('#deleteBtn').click(function(e) {
+        e.preventDefault();
+        if (confirm('Are you sure you want to delete this raw material? This action cannot be undone.')) {
+            $('#deleteForm').submit();
+        }
+    });
+    
+    // Form validation
+    $('#rawMaterialForm').submit(function(e) {
+        let isValid = true;
+        
+        // Reset validation
+        $('.is-invalid').removeClass('is-invalid');
+        $('.invalid-feedback').remove();
+        
+        // Validate required fields
+        $('[required]').each(function() {
+            if (!$(this).val()) {
+                $(this).addClass('is-invalid');
+                $(`<div class="invalid-feedback">This field is required.</div>`).insertAfter($(this));
+                isValid = false;
+            }
+        });
+        
+        // Validate numeric fields
+        $('input[type="number"]').each(function() {
+            const min = parseFloat($(this).attr('min'));
+            const value = parseFloat($(this).val());
+            
+            if (isNaN(value) || (typeof min !== 'undefined' && value < min)) {
+                $(this).addClass('is-invalid');
+                $(`<div class="invalid-feedback">Please enter a valid number (minimum: ${min}).</div>`).insertAfter($(this));
+                isValid = false;
+            }
+        });
+        
+        if (!isValid) {
+            e.preventDefault();
+            $('html, body').animate({
+                scrollTop: $('.is-invalid').first().offset().top - 100
+            }, 500);
+        }
+    });
+    
+    // Auto-format numbers on blur
+    $('input[type="number"]').on('blur', function() {
+        const value = parseFloat($(this).val());
+        if (!isNaN(value)) {
+            const step = $(this).attr('step');
+            const decimalPlaces = step ? (step.split('.')[1] || '').length : 0;
+            $(this).val(value.toFixed(decimalPlaces));
+        }
+    });
+});
+</script>
+{% endblock %}

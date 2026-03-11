@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Purchase Invoice - {{ purchase.invoice_number }}</title>
+    <style>
+        @media print {
+            body { margin: 0; padding: 10px; }
+            .no-print { display: none; }
+        }
+        
+        body {
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+            max-width: 300px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        .receipt-header {
+            text-align: center;
+            border-bottom: 2px solid #000;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .business-name {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        
+        .receipt-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        
+        .info-section {
+            margin: 10px 0;
+            padding: 5px 0;
+        }
+        
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 2px 0;
+        }
+        
+        .items-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        
+        .items-table th,
+        .items-table td {
+            text-align: left;
+            padding: 3px 2px;
+            font-size: 11px;
+        }
+        
+        .items-table th {
+            border-bottom: 1px solid #000;
+            font-weight: bold;
+        }
+        
+        .item-name {
+            max-width: 120px;
+            word-wrap: break-word;
+        }
+        
+        .text-right {
+            text-align: right;
+        }
+        
+        .totals-section {
+            border-top: 1px solid #000;
+            padding-top: 10px;
+            margin-top: 10px;
+        }
+        
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 3px 0;
+        }
+        
+        .grand-total {
+            font-weight: bold;
+            font-size: 14px;
+            border-top: 1px solid #000;
+            padding-top: 5px;
+            margin-top: 5px;
+        }
+        
+        .footer {
+            text-align: center;
+            margin-top: 20px;
+            padding-top: 10px;
+            border-top: 1px dashed #000;
+            font-size: 10px;
+        }
+        
+        .print-buttons {
+            text-align: center;
+            margin: 20px 0;
+        }
+        
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            margin: 0 5px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        
+        .btn:hover {
+            background: #0056b3;
+        }
+    </style>
+</head>
+<body>
+    <div class="receipt-header">
+        <div class="business-name">MUGHAL PAINTS</div>
+        <div>GET BEST COLOR FOR YOUR HOME </div>
+        <div class="receipt-title">PURCHASE INVOICE</div>
+    </div>
+    
+    <div class="info-section">
+        <div class="info-row">
+            <span>Invoice #:</span>
+            <span>{{ purchase.invoice_number }}</span>
+        </div>
+        <div class="info-row">
+            <span>Date:</span>
+            <span>{{ purchase.purchase_date.strftime('%d/%m/%Y %H:%M') }}</span>
+        </div>
+        {% if purchase.supplier %}
+        <div class="info-row">
+            <span>Supplier:</span>
+            <span>{{ purchase.supplier.name }}</span>
+        </div>
+        {% if purchase.supplier.phone %}
+        <div class="info-row">
+            <span>Phone:</span>
+            <span>{{ purchase.supplier.phone }}</span>
+        </div>
+        {% endif %}
+        {% endif %}
+    </div>
+    
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Rate</th>
+                <th>Disc %</th>
+                <th>Disc Amt</th>
+                <th class="text-right">Amount</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in purchase.purchase_items %}
+            <tr>
+                <td class="item-name">
+                    {% if item.product %}
+                        {{ item.product.name }}
+                    {% elif item.raw_material %}
+                        {{ item.raw_material.name }}
+                    {% endif %}
+                </td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ "%.2f"|format(item.unit_cost or 0) }}</td>
+                <td>{{ "%.2f"|format(item.discount_percent or 0) }}</td>
+                <td>{{ "%.2f"|format(item.discount_amount or 0) }}</td>
+                <td class="text-right">{{ "%.2f"|format(item.total_cost or 0) }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div class="totals-section">
+        <div class="total-row">
+            <span>Subtotal:</span>
+            <span>PKR {{ "%.2f"|format(purchase.subtotal or 0) }}</span>
+        </div>
+        {% if purchase.discount_amount and purchase.discount_amount > 0 %}
+        <div class="total-row">
+            <span>Discount:</span>
+            <span>PKR {{ "%.2f"|format(purchase.discount_amount or 0) }}</span>
+        </div>
+        {% endif %}
+        {% if purchase.tax_amount and purchase.tax_amount > 0 %}
+        <div class="total-row">
+            <span>Tax:</span>
+            <span>PKR {{ "%.2f"|format(purchase.tax_amount or 0) }}</span>
+        </div>
+        {% endif %}
+        <div class="total-row grand-total">
+            <span>TOTAL:</span>
+            <span>PKR {{ "%.2f"|format(purchase.total_amount or 0) }}</span>
+        </div>
+        <div class="total-row">
+            <span>Paid:</span>
+            <span>PKR {{ "%.2f"|format(purchase.paid_amount or 0) }}</span>
+        </div>
+        <div class="total-row">
+            <span>Balance:</span>
+            <span>PKR {{ "%.2f"|format((purchase.total_amount or 0) - (purchase.paid_amount or 0)) }}</span>
+        </div>
+    </div>
+    
+    {% if purchase.notes %}
+    <div class="info-section">
+        <div style="margin-top: 10px;">
+            <strong>Notes:</strong><br>
+            {{ purchase.notes }}
+        </div>
+    </div>
+    {% endif %}
+    
+    <div class="footer">
+        <div>Thank you for your business!</div>
+        <div>Generated on {{ generated_at }}</div>
+    </div>
+    
+    <div class="print-buttons no-print">
+        <button class="btn" onclick="window.print()">
+            <i class="fas fa-print"></i> Print Receipt
+        </button>
+        <button class="btn" onclick="printA4()">
+            <i class="fas fa-file-alt"></i> Print A4
+        </button>
+        <button class="btn" onclick="window.close()">
+            <i class="fas fa-times"></i> Close
+        </button>
+    </div>
+    
+    <script>
+        // Auto-print on load for thermal printers
+        window.onload = function() {
+            if (window.location.search.includes('auto-print=true')) {
+                window.print();
+            }
+        };
+        
+        function printA4() {
+            const purchaseId = '{{ purchase.id }}';
+            const a4Url = `/purchases/receipt/${purchaseId}?format=a4`;
+            window.open(a4Url, '_blank', 'width=800,height=1000');
+        }
+    </script>
+</body>
+</html>

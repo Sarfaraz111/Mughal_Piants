@@ -1,0 +1,551 @@
+{% extends "base.html" %}
+
+{% block title %}{% if formula_id %}Edit Formula{% else %}New Formula{% endif %} - AHAD POS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">{% if formula_id %}Edit Formula{% else %}New Formula{% endif %}</h1>
+        <a href="{{ url_for('formulas.list_formulas') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+
+    <div class="card shadow mb-4">
+        <div class="card-header py-3">
+            <h6 class="m-0 font-weight-bold text-primary">Formula Details</h6>
+        </div>
+        <div class="card-body">
+            <form id="formulaForm" method="POST" action="{% if formula_id %}{{ url_for('formulas.edit_formula', id=formula_id) }}{% else %}{{ url_for('formulas.new_formula') }}{% endif %}">
+                {{ form.hidden_tag() }}
+                
+                <div class="form-group">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="Enter formula name") }}
+                    {% for error in form.name.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="form-group">
+                    {{ form.color_id.label(class="form-label") }}
+                    {{ form.color_id(class="form-control" + (" is-invalid" if form.color_id.errors else ""), id="colorSelect") }}
+                    {% for error in form.color_id.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="form-group">
+                    {{ form.description.label(class="form-label") }}
+                    {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), rows="3", placeholder="Enter formula description") }}
+                    {% for error in form.description.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+
+                <div class="card shadow mb-4">
+                    <div class="card-header py-3 d-flex justify-content-between align-items-center">
+                        <h6 class="m-0 font-weight-bold text-primary">Materials</h6>
+                        <button type="button" class="btn btn-sm btn-primary" id="addMaterialRow">
+                            <i class="fas fa-plus"></i> Add Row
+                        </button>
+                    </div>
+                    <div class="card-body">
+                        <div class="table-responsive">
+                            <table class="table table-bordered table-sm" id="materialsTable" width="100%" cellspacing="0">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th width="40%">Material</th>
+                                        <th width="10%" class="text-center">Unit</th>
+                                        <th width="15%" class="text-right">Unit Price</th>
+                                        <th width="15%" class="text-right">Usage QTY</th>
+                                        <th width="15%" class="text-right">Total Price</th>
+                                        <th width="5%" class="text-center">Action</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="materialRows">
+                                    <!-- Rows will be added here by JavaScript -->
+                                </tbody>
+                                <tfoot>
+                                    <tr class="font-weight-bold">
+                                        <td colspan="3" class="text-right">Total Consumption/Expense:</td>
+                                        <td class="text-right" id="totalQty">0.00</td>
+                                        <td class="text-right" id="totalPrice">0.00</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> {% if formula_id %}Update{% else %}Create{% endif %} Formula
+                    </button>
+                    <a href="{{ url_for('formulas.list_formulas') }}" class="btn btn-secondary">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Template for new material row -->
+<template id="materialRowTemplate">
+    <tr class="material-row">
+        <td>
+            <select name="material_id[]" class="form-control form-control-sm material-select" required>
+                <option value="">Select Material</option>
+                {% for material in materials %}
+                <option value="{{ material.id }}" 
+                        data-unit="{{ material.unit }}" 
+                        data-price="{{ material.cost_per_unit or 0 }}">
+                    {{ material.name }}
+                </option>
+                {% endfor %}
+            </select>
+        </td>
+        <td class="unit-cell text-center">-</td>
+        <td class="unit-price text-right">0.00</td>
+        <td>
+            <div class="input-group input-group-sm">
+                <input type="number" name="usage_qty[]" class="form-control form-control-sm usage-qty" 
+                       step="0.001" min="0" value="0.000" required>
+            </div>
+        </td>
+        <td class="total-price text-right">0.00</td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-danger remove-row" title="Remove">
+                <i class="fas fa-times"></i>
+            </button>
+        </td>
+    </tr>
+</template>
+
+{% endblock %}
+
+{% block extra_head %}
+<style>
+/* Style for the materials table */
+#materialsTable {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+}
+
+#materialsTable th,
+#materialsTable td {
+    padding: 0.5rem;
+    border: 1px solid #dee2e6;
+    vertical-align: middle;
+}
+
+#materialsTable th {
+    background-color: #f8f9fa;
+    font-weight: 600;
+    text-align: left;
+}
+
+#materialsTable .text-center {
+    text-align: center;
+}
+
+#materialsTable .text-right {
+    text-align: right;
+}
+
+/* Style for form controls */
+.form-control-sm {
+    height: calc(1.5em + 0.5rem + 2px);
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    border-radius: 0.2rem;
+    width: 100%;
+}
+
+/* Style for the add/remove buttons */
+.btn-sm {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    border-radius: 0.2rem;
+}
+
+/* Style for the material select */
+.material-select {
+    width: 100%;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+}
+
+/* Responsive table */
+.table-responsive {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+/* Total row styling */
+#materialsTable tfoot td {
+    font-weight: bold;
+    background-color: #f8f9fa;
+}
+
+/* Remove button styling */
+.remove-row {
+    background: none;
+    border: none;
+    color: #dc3545;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+}
+
+.remove-row:hover {
+    color: #bd2130;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    #materialsTable {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+    }
+    
+    #materialsTable thead,
+    #materialsTable tbody,
+    #materialsTable tfoot,
+    #materialsTable tr,
+    #materialsTable th,
+    #materialsTable td {
+        display: block;
+    }
+    
+    #materialsTable thead tr {
+        position: absolute;
+        top: -9999px;
+        left: -9999px;
+    }
+    
+    #materialsTable tr {
+        border: 1px solid #dee2e6;
+        margin-bottom: 1rem;
+    }
+    
+    #materialsTable td {
+        border: none;
+        border-bottom: 1px solid #dee2e6;
+        position: relative;
+        padding-left: 50%;
+        text-align: right;
+    }
+    
+    #materialsTable td:before {
+        position: absolute;
+        left: 0.5rem;
+        width: 45%;
+        padding-right: 1rem;
+        white-space: nowrap;
+        text-align: left;
+        font-weight: bold;
+    }
+    
+    #materialsTable td:nth-of-type(1):before { content: 'Material'; }
+    #materialsTable td:nth-of-type(2):before { content: 'Unit'; }
+    #materialsTable td:nth-of-type(3):before { content: 'Unit Price'; }
+    #materialsTable td:nth-of-type(4):before { content: 'Usage QTY'; }
+    #materialsTable td:nth-of-type(5):before { content: 'Total Price'; }
+    #materialsTable td:nth-of-type(6):before { content: 'Action'; }
+    
+    #materialsTable tfoot td {
+        text-align: right !important;
+    }
+    
+    #materialsTable tfoot td:before {
+        content: '' !important;
+        display: none;
+    }
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Store material options in a JavaScript variable rendered by Jinja
+const materialOptions = `
+    <option value="">Select Material</option>
+    {% for material in materials %}
+    <option value="{{ material.id }}" 
+            data-unit="{{ material.unit }}" 
+            data-price="{{ material.cost_per_unit or 0 }}">
+        {{ material.name }}
+    </option>
+    {% endfor %}
+`;
+
+// Wait for the DOM to be fully loaded
+document.addEventListener('DOMContentLoaded', function() {
+    console.log('DOM loaded, initializing form...');
+    
+    const materialRows = document.getElementById('materialRows');
+    const addButton = document.getElementById('addMaterialRow');
+    const template = document.getElementById('materialRowTemplate');
+    const totalQtyCell = document.getElementById('totalQty');
+    const totalPriceCell = document.getElementById('totalPrice');
+    
+    console.log('Elements:', {materialRows, addButton, template, totalQtyCell, totalPriceCell});
+    
+    // Function to add a new material row
+    function addMaterialRow() {
+        console.log('Adding new material row...');
+        if (!template || !materialRows) {
+            console.error('Template or materialRows not found');
+            return;
+        }
+        
+        try {
+            // Get the template content
+            const templateContent = template.innerHTML.trim();
+            if (!templateContent) {
+                throw new Error('Template content is empty');
+            }
+            
+            // Create a new row element
+            const newRow = document.createElement('tr');
+            newRow.className = 'material-row';
+            // Use the materialOptions variable instead of the {% for %} loop
+            newRow.innerHTML = `
+                <td>
+                    <select name="material_id[]" class="form-control form-control-sm material-select" required>
+                        ${materialOptions}
+                    </select>
+                </td>
+                <td class="unit-cell text-center">-</td>
+                <td class="unit-price text-right">0.00</td>
+                <td>
+                    <div class="input-group input-group-sm">
+                        <input type="number" name="usage_qty[]" class="form-control form-control-sm usage-qty" 
+                               step="0.001" min="0" value="0.000" required>
+                    </div>
+                </td>
+                <td class="total-price text-right">0.00</td>
+                <td class="text-center">
+                    <button type="button" class="btn btn-sm btn-danger remove-row" title="Remove">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </td>
+            `;
+            
+            // Add the row to the table
+            materialRows.appendChild(newRow);
+            console.log('New row added successfully');
+            
+            // Initialize any event listeners for the new row
+            initRowEvents(newRow);
+            
+        } catch (error) {
+            console.error('Error adding new row:', error);
+        }
+    }
+    
+    // Initialize event listeners for a row
+    function initRowEvents(row) {
+        // Handle material selection
+        const select = row.querySelector('.material-select');
+        if (select) {
+            select.addEventListener('change', handleMaterialSelect);
+        }
+        
+        // Handle quantity changes
+        const qtyInput = row.querySelector('.usage-qty');
+        if (qtyInput) {
+            qtyInput.addEventListener('input', handleQtyChange);
+        }
+        
+        // Handle remove button
+        const removeBtn = row.querySelector('.remove-row');
+        if (removeBtn) {
+            removeBtn.addEventListener('click', handleRemoveRow);
+        }
+    }
+    
+    // Event handlers
+    function handleMaterialSelect(e) {
+        const row = e.target.closest('tr');
+        if (!row) return;
+        
+        const selectedOption = e.target.options[e.target.selectedIndex];
+        const unitCell = row.querySelector('.unit-cell');
+        const priceCell = row.querySelector('.unit-price');
+        
+        if (!unitCell || !priceCell) return;
+        
+        if (selectedOption && selectedOption.value) {
+            const unit = selectedOption.dataset.unit || 'pcs';
+            const price = parseFloat(selectedOption.dataset.price) || 0;
+            
+            unitCell.textContent = unit;
+            priceCell.textContent = price.toFixed(2);
+            
+            // Auto-focus the quantity field
+            const qtyInput = row.querySelector('.usage-qty');
+            if (qtyInput) qtyInput.focus();
+        } else {
+            unitCell.textContent = '-';
+            priceCell.textContent = '0.00';
+        }
+        
+        updateRowTotal(row);
+        updateTotals();
+    }
+    
+    function handleQtyChange(e) {
+        updateRowTotal(e.target.closest('tr'));
+        updateTotals();
+    }
+    
+    function handleRemoveRow(e) {
+        e.preventDefault();
+        const row = e.target.closest('tr');
+        const rows = document.querySelectorAll('.material-row');
+        
+        if (rows.length > 1) {
+            row.remove();
+            updateTotals();
+        } else {
+            // Reset the last row instead of removing it
+            const select = row.querySelector('select');
+            const qtyInput = row.querySelector('.usage-qty');
+            if (select) select.value = '';
+            if (qtyInput) qtyInput.value = '0.000';
+            updateRowTotal(row);
+            updateTotals();
+        }
+    }
+    
+    // Add initial rows (5 empty rows)
+    if (materialRows) {
+        console.log('Adding initial rows...');
+        for (let i = 0; i < 5; i++) {
+            addMaterialRow();
+        }
+    }
+    
+    // Add click event for the add button
+    if (addButton) {
+        addButton.addEventListener('click', function(e) {
+            e.preventDefault();
+            addMaterialRow();
+        });
+    }
+    
+    // Handle row removal
+    if (materialRows) {
+        materialRows.addEventListener('click', function(e) {
+            if (e.target.closest('.remove-row')) {
+                e.preventDefault();
+                const row = e.target.closest('tr');
+                const rows = document.querySelectorAll('.material-row');
+                
+                if (rows.length > 1) {
+                    row.remove();
+                    updateTotals();
+                } else {
+                    // Reset the last row instead of removing it
+                    const select = row.querySelector('select');
+                    const qtyInput = row.querySelector('.usage-qty');
+                    if (select) select.value = '';
+                    if (qtyInput) qtyInput.value = '0.000';
+                    updateRowTotal(row);
+                    updateTotals();
+                }
+            }
+        });
+        
+        // Handle quantity/price changes
+        materialRows.addEventListener('input', function(e) {
+            if (e.target.classList.contains('usage-qty')) {
+                updateRowTotal(e.target.closest('tr'));
+                updateTotals();
+            }
+        });
+        
+        // Handle material selection changes to update unit and price
+        materialRows.addEventListener('change', function(e) {
+            if (e.target.classList.contains('material-select')) {
+                const row = e.target.closest('tr');
+                if (!row) return;
+                
+                const selectedOption = e.target.options[e.target.selectedIndex];
+                const unitCell = row.querySelector('.unit-cell');
+                const priceCell = row.querySelector('.unit-price');
+                
+                if (!unitCell || !priceCell) return;
+                
+                if (selectedOption && selectedOption.value) {
+                    // Get data from data attributes
+                    const unit = selectedOption.dataset.unit || 'pcs';
+                    const price = parseFloat(selectedOption.dataset.price) || 0;
+                    
+                    // Update the row
+                    unitCell.textContent = unit;
+                    priceCell.textContent = price.toFixed(2);
+                    
+                    // Auto-focus the quantity field
+                    const qtyInput = row.querySelector('.usage-qty');
+                    if (qtyInput) qtyInput.focus();
+                    
+                    updateRowTotal(row);
+                } else {
+                    unitCell.textContent = '-';
+                    priceCell.textContent = '0.00';
+                    updateRowTotal(row);
+                }
+                
+                updateTotals();
+            }
+        });
+    }
+    
+    function updateRowTotal(row) {
+        if (!row) return;
+        
+        const unitPriceCell = row.querySelector('.unit-price');
+        const qtyInput = row.querySelector('.usage-qty');
+        const totalCell = row.querySelector('.total-price');
+        
+        if (!unitPriceCell || !qtyInput || !totalCell) return;
+        
+        const unitPrice = parseFloat(unitPriceCell.textContent) || 0;
+        const usageQty = parseFloat(qtyInput.value) || 0;
+        const total = unitPrice * usageQty;
+        
+        totalCell.textContent = total.toFixed(2);
+    }
+    
+    function updateTotals() {
+        let totalQty = 0;
+        let totalPrice = 0;
+        
+        document.querySelectorAll('.material-row').forEach(row => {
+            const qtyInput = row.querySelector('.usage-qty');
+            const totalCell = row.querySelector('.total-price');
+            
+            if (qtyInput && totalCell) {
+                const qty = parseFloat(qtyInput.value) || 0;
+                const price = parseFloat(totalCell.textContent) || 0;
+                totalQty += qty;
+                totalPrice += price;
+            }
+        });
+        
+        if (totalQtyCell) totalQtyCell.textContent = totalQty.toFixed(3);
+        if (totalPriceCell) totalPriceCell.textContent = totalPrice.toFixed(2);
+    }
+});
+</script>
+{% endblock %}

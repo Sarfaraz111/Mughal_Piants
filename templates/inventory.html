@@ -1,0 +1,385 @@
+{% extends "base.html" %}
+
+{% block page_title %}Inventory{% endblock %}
+
+{% block content %}
+<div class="inventory-module">
+    <!-- Header with Add Product button -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-boxes"></i> Inventory Management</h4>
+        <div class="d-flex">
+            <a href="{{ url_for('colors.index') }}" class="btn btn-info me-2">
+                <i class="fas fa-palette"></i> Color Management
+            </a>
+            {% if current_user.is_admin %}
+            <a href="{{ url_for('inventory.profit_calculation') }}" class="btn btn-success me-2">
+                <i class="fas fa-chart-line"></i> Profit Analysis
+            </a>
+            {% endif %}
+            <button class="btn btn-warning me-2" onclick="showLowStockAlert()">
+                <i class="fas fa-exclamation-triangle"></i> Low Stock
+            </button>
+            <button class="btn btn-primary" onclick="showProductModal()" data-shortcut="Ctrl+N">
+                <i class="fas fa-plus"></i> Add Product
+            </button>
+        </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="card mb-3">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <input type="text" class="form-control" id="search-products" placeholder="Search products by name or SKU...">
+                </div>
+                <div class="col-md-4">
+                    <select class="form-select" id="stock-filter">
+                        <option value="">All Stock Levels</option>
+                        <option value="low">Low Stock</option>
+                        <option value="out">Out of Stock</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <button class="btn btn-outline-primary w-100" onclick="loadProducts()">
+                        <i class="fas fa-search"></i> Filter
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Products Table -->
+    <div class="card">
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Products</h4>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-striped" id="products-table">
+                    <thead>
+                        <tr>
+                            <th>SKU</th>
+                            <th>Name</th>
+                            <th>Color</th>
+                            <th>Selling Price</th>
+                            <th>Stock</th>
+                            <th>Min Level</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="products-tbody">
+                        <!-- Products will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- Product Modal -->
+<div class="modal fade" id="productModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="productModalTitle">Add New Product</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="product-form">
+                    <input type="hidden" id="product-id">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">Product Name</label>
+                                <input type="text" class="form-control" id="product-name">
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label class="form-label">SKU</label>
+                                <div class="input-group">
+                                    <input type="text" class="form-control" id="product-sku">
+                                    <button class="btn btn-outline-secondary" type="button" onclick="generateSKU()">
+                                        <i class="fas fa-sync-alt"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="mb-3">
+                                <label class="form-label">Color Variant</label>
+                                <div class="input-group">
+                                    <select class="form-select" id="product-color-variant" required>
+                                        <option value="">Select Color</option>
+                                        <option value="1">Red</option>
+                                        <option value="2">Blue</option>
+                                        <option value="3">Green</option>
+                                        <option value="4">White</option>
+                                        <option value="5">Black</option>
+                                    </select>
+                                    <button class="btn btn-outline-secondary" type="button" onclick="showColorPicker()">
+                                        <i class="fas fa-palette"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Production Price (PKR)</label>
+                                <input type="number" step="0.01" min="0" class="form-control" id="production-price" value="0.00" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Labour Fees (PKR)</label>
+                                <input type="number" step="0.01" min="0" class="form-control" id="product-labour-fees" value="0.00" required>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Selling Price (PKR)</label>
+                                <input type="number" step="0.01" min="0" class="form-control" id="product-selling-price" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Initial Stock</label>
+                                <input type="number" class="form-control" id="product-stock" step="0.001" min="0" value="0">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Minimum Stock Level</label>
+                                <input type="number" class="form-control" id="product-min-stock" step="0.001" min="0" value="10">
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Unit</label>
+                                <select class="form-select" id="product-unit">
+                                    <option value="liter">Liter</option>
+                                    <option value="kg">Kilogram</option>
+                                    <option value="pcs">Pieces</option>
+                                    <option value="gallon">Gallon</option>
+                                    <option value="box">Box</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" id="product-description" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" onclick="saveProduct()">Save Product</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Stock Adjustment Modal -->
+<div class="modal fade" id="stockAdjustmentModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Stock Adjustment</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="stock-adjustment-form">
+                    <input type="hidden" id="adjustment-product-id">
+                    <div class="mb-3">
+                        <label class="form-label">Product</label>
+                        <input type="text" class="form-control" id="adjustment-product-name" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Current Stock</label>
+                        <input type="number" class="form-control" id="adjustment-current-stock" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Adjustment Quantity</label>
+                        <input type="number" class="form-control" id="adjustment-quantity" placeholder="Use + for increase, - for decrease">
+                        <small class="text-muted">Enter positive number to increase stock, negative to decrease</small>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea class="form-control" id="adjustment-notes" rows="2" placeholder="Reason for adjustment"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-warning" onclick="adjustStock()">Adjust Stock</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Low Stock Alert Modal -->
+<div class="modal fade" id="lowStockModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="fas fa-exclamation-triangle text-warning"></i> Low Stock Alert</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>SKU</th>
+                                <th>Current Stock</th>
+                                <th>Min Level</th>
+                                <th>Shortfall</th>
+                            </tr>
+                        </thead>
+                        <tbody id="low-stock-tbody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Product Batches Modal -->
+<div class="modal fade" id="batchesModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Stock Batches - <span id="batchProductName"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <strong>SKU:</strong> <span id="batchProductSku"></span>
+                    </div>
+                    <div class="col-md-6">
+                        <strong>Selling Price:</strong> PKR <span id="batchSellingPrice"></span>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Purchase Date</th>
+                                <th>Days Old</th>
+                                <th>Cost Price</th>
+                                <th>Purchased</th>
+                                <th>Remaining</th>
+                                <th>Value</th>
+                                <th>Profit/Unit</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="batchesTableBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Inventory Summary Modal -->
+<div class="modal fade" id="inventorySummaryModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Inventory Summary & Analysis</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Summary Cards -->
+                <div class="row mb-4">
+                    <div class="col-md-3">
+                        <div class="card bg-primary text-white">
+                            <div class="card-body text-center">
+                                <h5 id="totalInvestment">PKR 0</h5>
+                                <small>Total Investment</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-success text-white">
+                            <div class="card-body text-center">
+                                <h5 id="potentialRevenue">PKR 0</h5>
+                                <small>Potential Revenue</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-info text-white">
+                            <div class="card-body text-center">
+                                <h5 id="potentialProfit">PKR 0</h5>
+                                <small>Potential Profit</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <div class="card bg-warning text-white">
+                            <div class="card-body text-center">
+                                <h5 id="profitMargin">0%</h5>
+                                <small>Profit Margin</small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead class="table-dark">
+                            <tr>
+                                <th>Product</th>
+                                <th>Stock</th>
+                                <th>Avg Cost</th>
+                                <th>Selling Price</th>
+                                <th>Investment</th>
+                                <th>Revenue</th>
+                                <th>Profit</th>
+                                <th>Margin %</th>
+                                <th>Batches</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventorySummaryBody">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/inventory.js') }}"></script>
+<script>
+// Define fallbacks only if functions are missing
+if (typeof window.showLowStockAlert !== 'function') {
+  window.showLowStockAlert = function(){ console.warn('showLowStockAlert() not available'); };
+}
+if (typeof window.showInventorySummary !== 'function') {
+  window.showInventorySummary = function(){ console.warn('showInventorySummary() not available'); };
+}
+if (typeof window.adjustStock !== 'function') {
+  window.adjustStock = function(){ console.warn('adjustStock() not available'); };
+}
+</script>
+{% endblock %}

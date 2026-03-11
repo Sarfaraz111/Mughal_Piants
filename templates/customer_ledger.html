@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block page_title %}Customer Ledger - {{ customer.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h4><i class="fas fa-file-invoice-dollar me-2"></i>Customer Ledger / Account Statement</h4>
+        <div>
+            <button class="btn btn-outline-primary me-2" onclick="window.print()">
+                <i class="fas fa-print me-1"></i> Print Statement
+            </button>
+            <a href="{{ url_for('customers.index') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Customers
+            </a>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <h5 class="text-primary mb-3">Customer Information</h5>
+                    <p class="mb-1"><strong>Name:</strong> {{ customer.name }}</p>
+                    <p class="mb-1"><strong>Phone:</strong> {{ customer.phone or 'N/A' }}</p>
+                    <p class="mb-1"><strong>Address:</strong> {{ customer.address or 'N/A' }}</p>
+                </div>
+                <div class="col-md-6 text-md-end">
+                    <h5 class="text-primary mb-3">Account Summary</h5>
+                    <div class="display-6 mb-2" id="current-balance-display">
+                        PKR 0.00
+                    </div>
+                    <span class="badge bg-danger p-2" id="balance-status">Outstanding Balance</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-header bg-white border-bottom">
+            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Transaction History</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover mb-0" id="ledger-table">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-4">Date</th>
+                            <th>Type</th>
+                            <th>Reference</th>
+                            <th>Description</th>
+                            <th class="text-end">Debit (Dr)</th>
+                            <th class="text-end">Credit (Cr)</th>
+                            <th class="text-end pe-4">Balance</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledger-tbody">
+                        <!-- Ledger items will be loaded here -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @media print {
+        .no-print {
+            display: none !important;
+        }
+
+        .card {
+            border: none !important;
+            box-shadow: none !important;
+        }
+
+        .container-fluid {
+            width: 100% !important;
+            padding: 0 !important;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        loadLedgerData();
+    });
+
+    function loadLedgerData() {
+        showLoading();
+        const customerId = {{ customer.id }};
+
+        fetch(`/customers/api/customer-ledger/${customerId}`)
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.getElementById('ledger-tbody');
+                const balanceDisplay = document.getElementById('current-balance-display');
+                const balanceStatus = document.getElementById('balance-status');
+
+                tbody.innerHTML = '';
+
+                if (data.ledger.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center py-4 text-muted">No transactions found for this customer.</td></tr>';
+                } else {
+                    data.ledger.forEach(item => {
+                        const row = `
+                            <tr>
+                                <td class="ps-4">${item.date}</td>
+                                <td><span class="badge bg-light text-dark border">${item.type}</span></td>
+                                <td class="font-monospace">${item.reference}</td>
+                                <td>${item.description}</td>
+                                <td class="text-end text-danger">${item.debit > 0 ? 'PKR ' + item.debit.toLocaleString() : '-'}</td>
+                                <td class="text-end text-success">${item.credit > 0 ? 'PKR ' + item.credit.toLocaleString() : '-'}</td>
+                                <td class="text-end fw-bold pe-4">PKR ${item.balance.toLocaleString()}</td>
+                            </tr>
+                        `;
+                        tbody.innerHTML += row;
+                    });
+                }
+
+                const finalBalance = data.customer.balance;
+                balanceDisplay.textContent = `PKR ${finalBalance.toLocaleString()}`;
+
+                if (finalBalance <= 0) {
+                    balanceStatus.textContent = 'Clear Account';
+                    balanceStatus.className = 'badge bg-success p-2';
+                    balanceDisplay.className = 'display-6 mb-2 text-success';
+                } else {
+                    balanceStatus.textContent = 'Outstanding Balance';
+                    balanceStatus.className = 'badge bg-danger p-2';
+                    balanceDisplay.className = 'display-6 mb-2 text-danger';
+                }
+
+                hideLoading();
+            })
+            .catch(error => {
+                console.error('Error loading ledger:', error);
+                showToast('Error loading ledger data', 'error');
+                hideLoading();
+            });
+    }
+</script>
+{% endblock %}

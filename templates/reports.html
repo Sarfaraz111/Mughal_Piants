@@ -1,0 +1,369 @@
+{% extends "base.html" %}
+
+{% block page_title %}Reports{% endblock %}
+
+{% block content %}
+<div class="reports-module">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h4><i class="fas fa-chart-bar"></i> Reports & Analytics</h4>
+        <div class="btn-group">
+            <button class="btn btn-outline-primary" onclick="exportReport('pdf')">
+                <i class="fas fa-file-pdf"></i> Export PDF
+            </button>
+            <button class="btn btn-outline-success" onclick="exportReport('excel')">
+                <i class="fas fa-file-excel"></i> Export Excel
+            </button>
+        </div>
+    </div>
+
+    <!-- Report Tabs -->
+    <div class="card">
+        <div class="card-header">
+            <ul class="nav nav-tabs card-header-tabs" id="reportTabs">
+                <li class="nav-item">
+                    <a class="nav-link active" id="sales-tab" data-bs-toggle="tab" href="#sales-report">
+                        <i class="fas fa-cash-register"></i> Sales Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="purchases-tab" data-bs-toggle="tab" href="#purchases-report">
+                        <i class="fas fa-shopping-cart"></i> Purchase Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="profit-tab" data-bs-toggle="tab" href="#profit-report">
+                        <i class="fas fa-chart-line"></i> Profit/Loss Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="inventory-tab" data-bs-toggle="tab" href="#inventory-report">
+                        <i class="fas fa-boxes"></i> Inventory Report
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="top-products-tab" data-bs-toggle="tab" href="#top-products-report">
+                        <i class="fas fa-star"></i> Top Products
+                    </a>
+                </li>
+            </ul>
+        </div>
+        
+        <div class="card-body">
+            <div class="tab-content">
+                <!-- Sales Report -->
+                <div class="tab-pane fade show active" id="sales-report">
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="sales-start-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="sales-end-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Customer</label>
+                            <select class="form-select" id="sales-customer-filter">
+                                <option value="">All Customers</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary mt-4" onclick="loadSalesReport()">
+                                <i class="fas fa-search"></i> Generate Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="sales-summary mb-3" id="sales-summary" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Sales</h6>
+                                    <h4 id="total-sales-count">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Amount</h6>
+                                    <h4 id="total-sales-amount">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Paid</h6>
+                                    <h4 id="total-sales-paid">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Outstanding</h6>
+                                    <h4 id="total-sales-outstanding">PKR 0</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="sales-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Customer</th>
+                                    <th>Amount</th>
+                                    <th>Paid</th>
+                                    <th>Outstanding</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                    <th>User</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sales-report-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Purchase Report -->
+                <div class="tab-pane fade" id="purchases-report">
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="purchases-start-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="purchases-end-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Supplier</label>
+                            <select class="form-select" id="purchases-supplier-filter">
+                                <option value="">All Suppliers</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary mt-4" onclick="loadPurchasesReport()">
+                                <i class="fas fa-search"></i> Generate Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="purchases-summary mb-3" id="purchases-summary" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Purchases</h6>
+                                    <h4 id="total-purchases-count">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Amount</h6>
+                                    <h4 id="total-purchases-amount">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Paid</h6>
+                                    <h4 id="total-purchases-paid">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Outstanding</h6>
+                                    <h4 id="total-purchases-outstanding">PKR 0</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="purchases-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Invoice</th>
+                                    <th>Supplier</th>
+                                    <th>Amount</th>
+                                    <th>Paid</th>
+                                    <th>Outstanding</th>
+                                    <th>Status</th>
+                                    <th>Date</th>
+                                    <th>User</th>
+                                </tr>
+                            </thead>
+                            <tbody id="purchases-report-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Profit/Loss Report -->
+                <div class="tab-pane fade" id="profit-report">
+                    <div class="row mb-3">
+                        <div class="col-md-4">
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="profit-start-date">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="profit-end-date">
+                        </div>
+                        <div class="col-md-4">
+                            <button class="btn btn-primary mt-4" onclick="loadProfitReport()">
+                                <i class="fas fa-search"></i> Generate Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="profit-summary mb-3" id="profit-summary" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Revenue</h6>
+                                    <h4 id="total-revenue">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Total Cost</h6>
+                                    <h4 id="total-cost">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Gross Profit</h6>
+                                    <h4 id="gross-profit">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="summary-card">
+                                    <h6>Profit Margin</h6>
+                                    <h4 id="profit-margin">0%</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="profit-report-table">
+                            <thead>
+                                <tr>
+                                    <th>Product</th>
+                                    <th>Qty Sold</th>
+                                    <th>Revenue</th>
+                                    <th>Cost</th>
+                                    <th>Profit</th>
+                                    <th>Margin %</th>
+                                </tr>
+                            </thead>
+                            <tbody id="profit-report-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Inventory Report -->
+                <div class="tab-pane fade" id="inventory-report">
+                    <div class="row mb-3">
+                        <div class="col-md-6">
+                            <button class="btn btn-primary" onclick="loadInventoryReport()">
+                                <i class="fas fa-sync"></i> Refresh Inventory Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="inventory-summary mb-3" id="inventory-summary" style="display: none;">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="summary-card">
+                                    <h6>Total Products</h6>
+                                    <h4 id="total-products">0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="summary-card">
+                                    <h6>Stock Value</h6>
+                                    <h4 id="total-stock-value">PKR 0</h4>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="summary-card">
+                                    <h6>Low Stock Items</h6>
+                                    <h4 id="low-stock-items">0</h4>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="inventory-report-table">
+                            <thead>
+                                <tr>
+                                    <th>SKU</th>
+                                    <th>Product</th>
+                                    <th>Category</th>
+                                    <th>Stock</th>
+                                    <th>Min Level</th>
+                                    <th>Cost Price</th>
+                                    <th>Selling Price</th>
+                                    <th>Stock Value</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="inventory-report-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                
+                <!-- Top Products Report -->
+                <div class="tab-pane fade" id="top-products-report">
+                    <div class="row mb-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Start Date</label>
+                            <input type="date" class="form-control" id="top-products-start-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">End Date</label>
+                            <input type="date" class="form-control" id="top-products-end-date">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Limit</label>
+                            <select class="form-select" id="top-products-limit">
+                                <option value="10">Top 10</option>
+                                <option value="20">Top 20</option>
+                                <option value="50">Top 50</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <button class="btn btn-primary mt-4" onclick="loadTopProductsReport()">
+                                <i class="fas fa-search"></i> Generate Report
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="table-responsive">
+                        <table class="table table-striped" id="top-products-table">
+                            <thead>
+                                <tr>
+                                    <th>Rank</th>
+                                    <th>SKU</th>
+                                    <th>Product Name</th>
+                                    <th>Quantity Sold</th>
+                                    <th>Revenue</th>
+                                </tr>
+                            </thead>
+                            <tbody id="top-products-tbody">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/reports.js') }}"></script>
+{% endblock %}

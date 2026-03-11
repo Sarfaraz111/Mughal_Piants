@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+
+{% block title %}Edit Formula - MUGHAL PAINTS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+  <div class="d-sm-flex align-items-center justify-content-between mb-4">
+    <h1 class="h3 mb-0 text-gray-800">Edit Formula</h1>
+    <div>
+      <a href="{{ url_for('formulas.view_formula', id=formula.id) }}" class="btn btn-secondary">
+        <i class="fas fa-arrow-left"></i> Back
+      </a>
+    </div>
+  </div>
+
+  <div class="card shadow mb-4">
+    <div class="card-header py-3">
+      <h6 class="m-0 font-weight-bold text-primary">Formula Details</h6>
+    </div>
+    <div class="card-body">
+      <form method="POST" action="{{ url_for('formulas.edit_formula', id=formula.id) }}" id="editFormulaForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" id="item_count" name="item_count" value="{{ formula.formula_items|length }}">
+        <input type="hidden" id="next_index" value="{{ formula.formula_items|length }}">
+
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Formula Name</label>
+            <input type="text" class="form-control" id="name" name="name" value="{{ formula.name }}" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Description</label>
+            <input type="text" class="form-control" id="description" name="description" value="{{ formula.description or '' }}">
+          </div>
+        </div>
+
+        <div class="card border-left-primary">
+          <div class="card-header py-2 d-flex justify-content-between align-items-center">
+            <h6 class="m-0 font-weight-bold text-primary">Materials</h6>
+            <button type="button" class="btn btn-sm btn-success" id="addItemBtn">
+              <i class="fas fa-plus"></i> Add Material
+            </button>
+          </div>
+          <div class="card-body p-0">
+            <div class="table-responsive">
+              <table class="table table-hover mb-0">
+                <thead class="bg-light">
+                  <tr>
+                    <th width="45%">Material</th>
+                    <th width="15%" class="text-center">Unit</th>
+                    <th width="20%" class="text-end">Quantity</th>
+                    <th width="20%" class="text-center">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="itemsBody">
+                  {% for item in formula.formula_items %}
+                  {% set idx = loop.index %}
+                  <tr class="formula-row" data-index="{{ idx }}">
+                    <td>
+                      <input type="hidden" name="item_{{ idx }}_id" value="{{ item.id }}">
+                      <select name="item_{{ idx }}_raw_material_id" class="form-select raw-select" required>
+                        <option value="">-- Select Material --</option>
+                        {% for rm in raw_materials %}
+                        <option value="{{ rm.id }}" data-unit="{{ rm.unit }}" {% if rm.id == item.raw_material_id %}selected{% endif %}>{{ rm.name }}</option>
+                        {% endfor %}
+                      </select>
+                    </td>
+                    <td class="text-center unit-cell">{{ item.unit or (item.raw_material.unit if item.raw_material else '-') }}</td>
+                    <td>
+                      <input type="number" step="0.001" min="0.001" class="form-control text-end qty-input" name="item_{{ idx }}_quantity" value="{{ '%.3f'|format(item.quantity) if item.quantity is not none else '0.000' }}" required>
+                    </td>
+                    <td class="text-center">
+                      <button type="button" class="btn btn-sm btn-outline-danger remove-item"><i class="fas fa-times"></i></button>
+                    </td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 d-flex justify-content-end">
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-save"></i> Save Changes
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<template id="itemRowTemplate">
+  <tr class="formula-row" data-index="__INDEX__">
+    <td>
+      <select name="item___INDEX___raw_material_id" class="form-select raw-select" required>
+        <option value="">-- Select Material --</option>
+        {% for rm in raw_materials %}
+        <option value="{{ rm.id }}" data-unit="{{ rm.unit }}">{{ rm.name }}</option>
+        {% endfor %}
+      </select>
+    </td>
+    <td class="text-center unit-cell">-</td>
+    <td>
+      <input type="number" step="0.001" min="0.001" class="form-control text-end qty-input" name="item___INDEX___quantity" value="0.001" required>
+    </td>
+    <td class="text-center">
+      <button type="button" class="btn btn-sm btn-outline-danger remove-item"><i class="fas fa-times"></i></button>
+    </td>
+  </tr>
+</template>
+
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', function(){
+    const body = document.getElementById('itemsBody');
+    const addBtn = document.getElementById('addItemBtn');
+    const itemCountEl = document.getElementById('item_count');
+    const nextIndexEl = document.getElementById('next_index');
+    const template = document.getElementById('itemRowTemplate');
+
+    function getNextIndex(){
+      let i = parseInt(nextIndexEl.value || '0');
+      i += 1;
+      nextIndexEl.value = String(i);
+      itemCountEl.value = String(i); // item_count tracks the max index, not row count
+      return i;
+    }
+
+    function addRow(){
+      const idx = getNextIndex();
+      const html = template.innerHTML.replaceAll('__INDEX__', idx);
+      const tmp = document.createElement('tbody');
+      tmp.innerHTML = html.trim();
+      const row = tmp.firstElementChild;
+      body.appendChild(row);
+    }
+
+    // Init unit cells for existing rows
+    function initUnits(){
+      document.querySelectorAll('#itemsBody tr').forEach(function(row){
+        const sel = row.querySelector('.raw-select');
+        const unitCell = row.querySelector('.unit-cell');
+        if (sel && unitCell){
+          const opt = sel.options[sel.selectedIndex];
+          const unit = opt && opt.dataset ? (opt.dataset.unit || '-') : '-';
+          unitCell.textContent = unit;
+        }
+      });
+    }
+
+    // Events
+    if (addBtn){ addBtn.addEventListener('click', addRow); }
+
+    // Change unit on material change
+    body.addEventListener('change', function(e){
+      const sel = e.target.closest('.raw-select');
+      if (!sel) return;
+      const row = sel.closest('tr');
+      const unitCell = row.querySelector('.unit-cell');
+      const opt = sel.options[sel.selectedIndex];
+      unitCell.textContent = (opt && opt.dataset && opt.dataset.unit) ? opt.dataset.unit : '-';
+    });
+
+    // Remove row
+    body.addEventListener('click', function(e){
+      const btn = e.target.closest('.remove-item');
+      if (!btn) return;
+      const row = btn.closest('tr');
+      if (row){ row.remove(); }
+      // Do not decrement next_index; backend will ignore missing indexes
+    });
+
+    // Ensure item_count reflects latest next_index on submit
+    document.getElementById('editFormulaForm').addEventListener('submit', function(){
+      itemCountEl.value = nextIndexEl.value;
+    });
+
+    // Initialize units for preloaded rows
+    initUnits();
+  });
+</script>
+{% endblock %}
+

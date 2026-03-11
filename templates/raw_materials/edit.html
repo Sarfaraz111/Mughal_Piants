@@ -1,0 +1,121 @@
+{% extends "raw_materials/base.html" %}
+
+{% block page_title %}Edit Raw Material{% endblock %}
+
+{% block content_title %}Edit Raw Material{% endblock %}
+
+{% block raw_materials_content %}
+<div class="card shadow mb-4">
+    <div class="card-header py-3">
+        <h6 class="m-0 font-weight-bold text-primary">Edit Raw Material</h6>
+    </div>
+    <div class="card-body">
+        <form method="POST" action="{{ url_for('raw_materials.edit', id=raw_material.id) }}">
+            {{ form.hidden_tag() }}
+            <div class="form-group row mb-4">
+                <div class="col-md-6">
+                    {{ form.name.label(class="form-label font-weight-bold") }}
+                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), 
+                        placeholder="Enter material name") }}
+                    {% for error in form.name.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                <div class="col-md-6">
+                    {{ form.sku.label(class="form-label font-weight-bold") }}
+                    {{ form.sku(class="form-control" + (" is-invalid" if form.sku.errors else ""), 
+                        placeholder="Enter SKU") }}
+                    {% for error in form.sku.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            <div class="form-group row mb-4">
+                <div class="col-md-6">
+                    {{ form.unit.label(class="form-label font-weight-bold") }}
+                    {{ form.unit(class="form-select" + (" is-invalid" if form.unit.errors else ""), onchange="updateUnitDisplay()") }}
+                    {% for error in form.unit.errors %}
+                        <div class="invalid-feedback">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="form-group mb-4">
+                {{ form.description.label(class="form-label font-weight-bold") }}
+                {{ form.description(class="form-control" + (" is-invalid" if form.description.errors else ""), 
+                    rows="3", placeholder="Enter description (optional)") }}
+                {% for error in form.description.errors %}
+                    <div class="invalid-feedback">{{ error }}</div>
+                {% endfor %}
+            </div>
+            
+            <div class="form-group row mb-4">
+                <div class="col-md-6">
+                    {{ form.min_stock_level.label(class="form-label font-weight-bold") }}
+                    <div class="input-group">
+                        {{ form.min_stock_level(class="form-control" + (" is-invalid" if form.min_stock_level.errors else ""), 
+                            **{'step': '0.001', 'min': '0', 'placeholder': '0.000'}) }}
+                        <span class="input-group-text" id="unitDisplay">{{ form.unit.data or 'unit' }}</span>
+                        {% for error in form.min_stock_level.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div class="col-md-6">
+                    {{ form.cost_per_unit.label(class="form-label font-weight-bold") }}
+                    <div class="input-group">
+                        <span class="input-group-text">₹</span>
+                        {{ form.cost_per_unit(class="form-control" + (" is-invalid" if form.cost_per_unit.errors else ""), 
+                            **{'step': '0.01', 'min': '0.01', 'placeholder': '0.00'}) }}
+                        <span class="input-group-text">/ {{ form.unit.data or 'unit' }}</span>
+                        {% for error in form.cost_per_unit.errors %}
+                            <div class="invalid-feedback">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+            
+            <div class="form-group mb-4">
+                <div class="form-check form-switch">
+                    {{ form.is_active(class="form-check-input", id="isActive") }}
+                    <label class="form-check-label" for="isActive">
+                        {% if form.is_active.data %}
+                            Active
+                        {% else %}
+                            Inactive
+                        {% endif %}
+                    </label>
+                </div>
+            </div>
+            
+            <div class="d-flex justify-content-between">
+                <a href="{{ url_for('raw_materials.index') }}" class="btn btn-secondary">
+                    <i class="fas fa-arrow-left"></i> Back to List
+                </a>
+                <div>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save"></i> Save Changes
+                    </button>
+                </div>
+            </div>
+        </form>
+        
+    </div>
+</div>
+
+<script>
+    // Update unit display when unit is changed
+    function updateUnitDisplay() {
+        const unitSelect = document.querySelector('select[name="unit"]');
+        const unitDisplays = document.querySelectorAll('#unitDisplay, .unit-display');
+        const selectedUnit = unitSelect.options[unitSelect.selectedIndex].value;
+        
+        unitDisplays.forEach(display => {
+            display.textContent = selectedUnit;
+        });
+    }
+    
+    // Initialize unit display on page load
+    document.addEventListener('DOMContentLoaded', updateUnitDisplay);
+</script>
+{% endblock %}

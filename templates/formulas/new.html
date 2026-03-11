@@ -1,0 +1,435 @@
+{% extends "form.html" %}
+
+{% block title %}New Formula - AHAD POS{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-sm-flex align-items-center justify-content-between mb-4">
+        <h1 class="h3 mb-0 text-gray-800">New Formula</h1>
+        <a href="{{ url_for('formulas.list_formulas') }}" class="btn btn-secondary">
+            <i class="fas fa-arrow-left"></i> Back to List
+        </a>
+    </div>
+
+    {{ super() }}
+{% endblock %}
+                                    {{ form.name(class="form-control" + (" is-invalid" if form.name.errors else ""), placeholder="Enter formula name") }}
+                                    {% for error in form.name.errors %}
+                                        <div class="invalid-feedback">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    {{ form.product_id.label }} *
+                                    {{ form.product_id(class="form-control select2" + (" is-invalid" if form.product_id.errors else "")) }}
+                                    {% for error in form.product_id.errors %}
+                                        <div class="invalid-feedback">{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-group">
+                            {{ form.description.label }}
+                            {{ form.description(class="form-control", rows=2, placeholder="Optional description") }}
+                        </div>
+                        
+                        <hr>
+                        
+                        <h5 class="mb-3">Raw Materials</h5>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-bordered" id="rawMaterialTable">
+                                <thead class="thead-light">
+                                    <tr>
+                                        <th>Raw Material</th>
+                                        <th style="width: 150px;">Unit</th>
+                                        <th style="width: 150px;">Cost Price</th>
+                                        <th style="width: 150px;">Usage Qty</th>
+                                        <th style="width: 150px;">Total Price</th>
+                                        <th style="width: 50px;"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="formulaItems">
+                                    <!-- Items will be added here dynamically -->
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="4" class="text-right"><strong>Total:</strong></td>
+                                        <td id="grandTotal">0.00</td>
+                                        <td></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                        
+                        <div class="text-right mt-3">
+                            <button type="button" class="btn btn-primary" id="addItem">
+                                <i class="fas fa-plus"></i> Add Raw Material
+                            </button>
+                        </div>
+                        
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h5>Formula Items</h5>
+                            <button type="button" class="btn btn-sm btn-primary" id="addItem">
+                                <i class="fas fa-plus"></i> Add Item
+                            </button>
+                        </div>
+                        
+                        <div id="formulaItems">
+                            <!-- Items will be added here dynamically -->
+                        </div>
+                        
+                        <input type="hidden" id="itemCount" name="item_count" value="0">
+                        
+                        <div class="form-group mt-4">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-save"></i> Save Formula
+                            </button>
+                            <a href="{{ url_for('formulas.list_formulas') }}" class="btn btn-secondary">
+                                <i class="fas fa-times"></i> Cancel
+                            </a>
+                        </div>
+                        
+                        <!-- Hidden template for new items -->
+                        <div id="itemTemplate" class="d-none">
+                            <div class="card mb-3 formula-item">
+                                <div class="card-body">
+                                    <div class="row">
+                                        <div class="col-md-5">
+                                            <div class="form-group">
+                                                <label>Raw Material</label>
+                                                <select class="form-control raw-material-select" name="raw_material_id[]" required>
+                                                    <option value="">-- Select Raw Material --</option>
+                                                    {% for id, name in item_form.raw_material_id.choices[1:] %}
+                                                    <option value="{{ id }}">{{ name }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="form-group">
+                                                <label>Quantity</label>
+                                                <input type="number" class="form-control" name="quantity[]" step="0.001" min="0.001" required>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <div class="form-group">
+                                                <label>Unit</label>
+                                                <input type="text" class="form-control" name="unit[]" value="kg" readonly>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-1 d-flex align-items-end">
+                                            <button type="button" class="btn btn-danger btn-sm remove-item">
+                                                <i class="fas fa-times"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-lg-4">
+            <div class="card shadow mb-4">
+                <div class="card-header py-3">
+                    <h6 class="m-0 font-weight-bold text-primary">Formula Guidelines</h6>
+                </div>
+                <div class="card-body">
+                    <ul>
+                        <li>Enter a descriptive name for your formula.</li>
+                        <li>Select the product that this formula will produce.</li>
+                        <li>Add all the raw materials and their quantities needed to produce the product.</li>
+                        <li>You can add multiple items using the "Add Item" button.</li>
+                        <li>Make sure to include all necessary raw materials to ensure accurate production planning.</li>
+                    </ul>
+                    
+                    <div class="alert alert-info mt-3">
+                        <i class="fas fa-info-circle"></i> 
+                        The quantities you enter will be used to calculate material requirements for production.
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Item Template (Hidden) -->
+<div id="itemTemplate" class="d-none">
+    <div class="card mb-3 formula-item" id="item_INDEX">
+        <div class="card-body">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label>Raw Material</label>
+                        <select class="form-control select2" name="item_INDEX_raw_material_id" required>
+                            <option value="">-- Select Raw Material --</option>
+                            {% for material in raw_materials %}
+                            <option value="{{ material.id }}">
+                                {{ material.name }} ({{ material.sku }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="form-group">
+                        <label>Quantity</label>
+                        <div class="input-group">
+                            <input type="number" class="form-control" name="item_INDEX_quantity" 
+                                   step="0.001" min="0.001" required>
+                            <div class="input-group-append">
+                                <span class="input-group-text" id="unit_INDEX">units</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="button" class="btn btn-danger btn-block remove-item" data-index="INDEX">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    $(document).ready(function() {
+        // Initialize select2
+        $('.select2').select2({
+            theme: 'bootstrap4',
+            width: '100%'
+        });
+        
+        // Store raw materials data from server
+        const rawMaterials = JSON.parse('{{ raw_materials_json|tojson|safe }}');
+        
+        // Add new raw material row
+        $('#addItem').click(function() {
+            const itemCount = parseInt($('#itemCount').val());
+            const newIndex = itemCount + 1;
+            
+            // Create new row
+            const newRow = `
+                <tr id="row_${newIndex}">
+                    <td>
+                        <select name="items-${newIndex}-raw_material_id" class="form-control raw-material-select" required>
+                            <option value="">-- Select Raw Material --</option>
+                            {% for id, name in raw_materials %}
+                            <option value="{{ id }}">{{ name }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="text" class="form-control unit" name="items-${newIndex}-unit" readonly>
+                    </td>
+                    <td>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text">$</span>
+                            </div>
+                            <input type="number" class="form-control cost-price" name="items-${newIndex}-cost_price" step="0.01" min="0" readonly>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="input-group">
+                            <input type="number" class="form-control quantity" name="items-${newIndex}-quantity" step="0.001" min="0.001" required>
+                            <div class="input-group-append">
+                                <span class="input-group-text unit-display"></span>
+                            </div>
+                        </div>
+                    </td>
+                    <td>
+                        <div class="input-group">
+                            <div class="input-group-prepend">
+                                <span class="input-group-text">$</span>
+                            </div>
+                            <input type="text" class="form-control total-price" name="items-${newIndex}-total" readonly>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        <button type="button" class="btn btn-sm btn-danger remove-item">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+            
+            // Add row to table
+            $('#formulaItems').append(newRow);
+            
+            // Initialize select2 for the new row
+            $(`#row_${newIndex} .raw-material-select`).select2({
+                theme: 'bootstrap4',
+                width: '100%'
+            });
+            
+            // Update item count
+            $('#itemCount').val(newIndex);
+            
+            // Focus on the new row's raw material select
+            $(`#row_${newIndex} .raw-material-select`).focus();
+        });
+        
+        // Handle raw material selection
+        $(document).on('change', '.raw-material-select', function() {
+            const row = $(this).closest('tr');
+            const materialId = $(this).val();
+            
+            if (materialId && rawMaterials[materialId]) {
+                const material = rawMaterials[materialId];
+                
+                // Update unit and cost price
+                row.find('.unit, .unit-display').text(material.unit);
+                row.find('.cost-price').val(material.cost_price.toFixed(2));
+                
+                // Trigger total calculation
+                calculateRowTotal(row);
+            } else {
+                row.find('.unit, .unit-display').text('');
+                row.find('.cost-price').val('');
+                row.find('.total-price').val('');
+            }
+        });
+        
+        // Handle quantity changes
+        $(document).on('input', '.quantity', function() {
+            const row = $(this).closest('tr');
+            calculateRowTotal(row);
+        });
+        
+        // Calculate row total
+        function calculateRowTotal(row) {
+            const quantity = parseFloat(row.find('.quantity').val()) || 0;
+            const costPrice = parseFloat(row.find('.cost-price').val()) || 0;
+            const total = quantity * costPrice;
+            
+            row.find('.total-price').val(total.toFixed(2));
+            calculateGrandTotal();
+        }
+        
+        // Calculate grand total
+        function calculateGrandTotal() {
+            let grandTotal = 0;
+            
+            $('.total-price').each(function() {
+                const value = parseFloat($(this).val()) || 0;
+                grandTotal += value;
+            });
+            
+            $('#grandTotal').text(grandTotal.toFixed(2));
+        }
+        
+        // Remove item
+        $(document).on('click', '.remove-item', function() {
+            $(this).closest('tr').remove();
+            calculateGrandTotal();
+        });
+        
+        // Form submission handler
+        $('#formulaForm').on('submit', function(e) {
+            e.preventDefault();
+            
+            // Validate that at least one item is added
+            if ($('#formulaItems tr').length === 0) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Please add at least one raw material to the formula.',
+                    confirmButtonText: 'OK'
+                });
+                return false;
+            }
+            
+            // Validate all required fields
+            let isValid = true;
+            $('input[required], select[required]').each(function() {
+                if (!$(this).val()) {
+                    $(this).addClass('is-invalid');
+                    isValid = false;
+                } else {
+                    $(this).removeClass('is-invalid');
+                }
+            });
+            
+            if (!isValid) {
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Validation Error',
+                    text: 'Please fill in all required fields.',
+                    confirmButtonText: 'OK'
+                });
+                return false;
+            }
+            
+            // Prepare form data
+            const formData = new FormData(this);
+            
+            // Add items to form data
+            let itemCount = 0;
+            $('#formulaItems tr').each(function(index) {
+                const row = $(this);
+                const materialId = row.find('.raw-material-select').val();
+                const quantity = row.find('.quantity').val();
+                
+                if (materialId && quantity) {
+                    formData.append(`items-${itemCount + 1}-raw_material_id`, materialId);
+                    formData.append(`items-${itemCount + 1}-quantity`, quantity);
+                    itemCount++;
+                }
+            });
+            
+            // Update item count
+            formData.set('item_count', itemCount);
+            
+            // Show loading state
+            const submitBtn = $(this).find('button[type="submit"]');
+            submitBtn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Saving...');
+            
+            // Submit form via AJAX for better error handling
+            fetch(window.location.href, {
+                method: 'POST',
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.location.href = data.redirect_url || '/formulas';
+                } else {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Error',
+                        text: data.error || 'Failed to save formula. Please try again.',
+                        confirmButtonText: 'OK'
+                    });
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'An error occurred while saving the formula. Please try again.',
+                    confirmButtonText: 'OK'
+                });
+            })
+            .finally(() => {
+                submitBtn.prop('disabled', false).html('Save Formula');
+            });
+            
+            return false;
+        });
+        
+        // Add first row by default
+        $('#addItem').click();
+    });
+</script>
+{% endblock %}
+
